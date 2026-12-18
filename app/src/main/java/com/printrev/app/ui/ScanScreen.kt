@@ -291,7 +291,7 @@ private fun ScannerStatus(state: ScannerState, onRetry: () -> Unit, onOpenPrinte
         }
         is ScannerState.Ready -> Group {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
-                IconBadge(Icons.Outlined.Scanner, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                IconBadge(Icons.Outlined.Scanner, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.scan_ready), style = MaterialTheme.typography.titleSmall)
@@ -336,7 +336,8 @@ private fun ScanHero(
         else -> stringResource(R.string.scan_place_front, sheet)
     }
     val hint = if (back) stringResource(R.string.scan_hint_back) else stringResource(R.string.scan_hint_front)
-    val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))
+    // Paper-toned card with a faint wash of the accent, no second hue.
+    val brush = Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), MaterialTheme.colorScheme.surfaceContainerLow))
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(brush)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
