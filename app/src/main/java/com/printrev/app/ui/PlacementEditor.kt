@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
@@ -38,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -64,7 +63,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun PlacementEditor(s: PrintSettings, preview: Bitmap?, onChange: (PrintSettings) -> Unit, onDone: () -> Unit) {
-    val current by rememberUpdatedState(s)
+    // Kept here as well as in the caller, so quick taps in a row each build on the last one.
+    var current by remember { mutableStateOf(s) }
     val change by rememberUpdatedState(onChange)
     var step by remember { mutableIntStateOf(5) }
 
@@ -73,12 +73,14 @@ fun PlacementEditor(s: PrintSettings, preview: Bitmap?, onChange: (PrintSettings
     val sheetW = if (landscape == s.media.isLandscapeShaped) s.media.widthMm else s.media.heightMm
     val sheetH = if (landscape == s.media.isLandscapeShaped) s.media.heightMm else s.media.widthMm
 
-    fun set(zoom: Double = current.placeZoom, dx: Double = current.placeOffsetXmm, dy: Double = current.placeOffsetYmm) =
-        change(current.copy(placeZoom = zoom.coerceIn(0.2, 5.0), placeOffsetXmm = dx.coerceIn(-sheetW, sheetW), placeOffsetYmm = dy.coerceIn(-sheetH, sheetH)))
+    fun set(zoom: Double = current.placeZoom, dx: Double = current.placeOffsetXmm, dy: Double = current.placeOffsetYmm) {
+        current = current.copy(placeZoom = zoom.coerceIn(0.2, 5.0), placeOffsetXmm = dx.coerceIn(-sheetW, sheetW), placeOffsetYmm = dy.coerceIn(-sheetH, sheetH))
+        change(current)
+    }
 
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Text(stringResource(R.string.place_title), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.place_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -107,7 +109,7 @@ fun PlacementEditor(s: PrintSettings, preview: Bitmap?, onChange: (PrintSettings
 
                 // Readout and fine controls.
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.place_state, (s.placeZoom * 100).roundToInt(), s.placeOffsetXmm.roundToInt(), s.placeOffsetYmm.roundToInt()),
+                    Text(stringResource(R.string.place_state, (current.placeZoom * 100).roundToInt(), current.placeOffsetXmm.roundToInt(), current.placeOffsetYmm.roundToInt()),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilledTonalIconButton(onClick = { set(zoom = current.placeZoom - 0.05) }) { Icon(Icons.Filled.ZoomOut, stringResource(R.string.place_zoom_out)) }

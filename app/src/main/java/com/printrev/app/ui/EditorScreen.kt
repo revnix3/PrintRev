@@ -124,7 +124,7 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
     var textDialog by remember { mutableStateOf(false) }
     var selectedText by remember(page) { mutableIntStateOf(-1) }
     var ink by remember { mutableIntStateOf(inks[2]) }
-    var penWidth by remember { mutableStateOf(0.006f) }
+    var penWidth by remember { mutableStateOf(0.012f) }
 
     val src by produceState<Bitmap?>(null, item.uri, page) { value = null; value = vm.loadForEdit(item, page, 1400) }
     val oriented by produceState<Bitmap?>(null, src, e.rotation, e.flipH) {
@@ -263,7 +263,7 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
                         Tool.DRAW -> {
                             InkRow(ink) { ink = it }
                             Text(stringResource(R.string.ed_pen_width), style = MaterialTheme.typography.labelMedium)
-                            Slider(penWidth, { penWidth = it }, valueRange = 0.002f..0.04f)
+                            Slider(penWidth, { penWidth = it }, valueRange = 0.004f..0.05f)
                             Hint(stringResource(R.string.ed_draw_hint))
                         }
                     }
