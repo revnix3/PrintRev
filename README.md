@@ -1,72 +1,124 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="104" alt="PrintRev icon">
+
 # PrintRev
 
-Android app (Kotlin, Jetpack Compose, Material 3) for printing to a Canon PIXMA G3410 and other
-IPP Everywhere / Mopria Wi-Fi printers, with borderless printing, colour calibration, a multi-file
-queue and a manual two-sided (duplex) wizard. Arabic and English, right-to-left aware, works offline.
+**Print and scan from your Android phone, without drivers.**
 
-## Build
+Made for the Canon PIXMA G3410, and works with most Wi-Fi printers that speak IPP Everywhere or Mopria.
 
-1. Install Android Studio (Ladybug 2024.2 or newer) with Android SDK 35.
-2. File > Open, choose this folder. Android Studio downloads Gradle 8.11.1, AGP 8.7.3 and the libraries.
-3. Run the `app` configuration on a phone with Android 8.0+ on the same Wi-Fi as the printer.
-   For an APK: Build > Build Bundle(s) / APK(s) > Build APK(s) (output in `app/build/outputs/apk/debug/`).
+[![Release](https://img.shields.io/github/v/release/weebos2/printrev?include_prereleases&label=release&color=C8102E)](https://github.com/weebos2/printrev/releases)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-111114)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/android-8.0%2B-3DDC84?logo=android&logoColor=white)
+[![Build](https://github.com/weebos2/printrev/actions/workflows/build.yml/badge.svg)](https://github.com/weebos2/printrev/actions/workflows/build.yml)
 
-Command line, once the SDK is installed (`local.properties` with `sdk.dir=...` or `ANDROID_HOME` set):
+[العربية](README_ar.md) · [Download](#download) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-    ./gradlew :app:assembleDebug        # debug APK
-    ./gradlew :core:test :ipp:test      # unit tests (plain JVM, no device needed)
+</div>
 
-**Build status (18 Dec 2026):** all three modules build in Android Studio; `core` and `ipp` unit tests run before every app build. The release APK (R8 + resource shrinking, signed with the local debug key) is about 2.3 MB, including the bundled IBM Plex Sans Arabic font.
-download servers, so only `core` and `ipp` were built and tested (53 tests pass). Expect a few small
-compile fixes in `app` on the first build in Android Studio.
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="19%" alt="Print queue">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="19%" alt="Print settings">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="19%" alt="Colour calibration">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="19%" alt="Editor">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="19%" alt="Dark theme">
+</p>
 
-## Modules
+## About
 
-| Module | What it holds | Tested |
-|---|---|---|
-| `core` | Pure Kotlin: paper sizes, capabilities, settings, page ranges, page layout (N-up, booklet, poster, photo grid, ID card, auto-pack, borderless bleed), print order, manual duplex planner, colour LUTs and ring-around | yes |
-| `ipp` | IPP client on HP jipp: printer attributes, Print-Job / Validate-Job / Get-Job-Attributes / Cancel-Job, borderless strategies, PWG raster encoder, trust-on-first-use for ipps | yes, against a fake G3410 server |
-| `app` | Android: discovery (mDNS), document rendering (PDF, images incl. HEIC, TXT/HTML), banded side rasteriser, background print worker, Android print-service fallback, Compose screens | not compiled here |
+PrintRev talks to the printer directly over your Wi-Fi using IPP, the same protocol desktop systems use
+for driverless printing. There is nothing to install on the printer side and nothing leaves your network.
+It started as a tool for one Canon G3410 and grew into a full print and scan app.
 
-Key files: `core/.../duplex/DuplexPlanner.kt`, `core/.../layout/Imposer.kt`, `ipp/.../IppPrinterClient.kt`,
-`app/.../print/PrintEngine.kt`, `app/.../print/PrintWorker.kt`, `app/.../ui/`.
+## Features
 
-## What works (by phase of the spec)
+**Printing**
+- Finds printers on the network by itself (mDNS), or add one by its IP address.
+- A queue for many files at once: PDF (password-protected too), photos including HEIC, text and HTML.
+- Settings for all files, for one file, or for a group you pick. Options sit under folding sections,
+  each with a one-line summary, so the page stays short.
+- Borderless photos where the printer allows it, with a small edge extension to avoid white lines.
+- 2 to 16 pages per sheet, booklet, poster across several sheets, photo and passport grids, ID card
+  front and back on one page.
+- Move and resize a page on the sheet by hand, with a live preview.
+- Two-sided printing by hand, with a wizard that tells you how to put the stack back in.
+- Pause, resume, cancel. A restart never prints a finished part twice.
 
-1. **Discovery and basic printing**: mDNS (`_ipp`, `_ipps`, `_uscan`), add by IP, printer capabilities and ink levels,
-   PWG raster (JPEG/PDF fallbacks), job tracking with paper/ink/jam messages, Android print-service fallback, 100 mm ruler.
-2. **Borderless**: zero-margin `media-col` request with three fallback styles, checked once per printer with
-   Validate-Job (no paper used) and remembered; 0 to 3 % edge extension; plain-paper warning; borderless only when the printer reports it for that size.
-3. **Queue**: many files, share sheet, PDFs with passwords (Android 15+), images, text and HTML, reorder, pause, cancel, retry,
-   resume from the last finished tray load (never prints a finished part twice), tray split at 100 sheets.
-4. **Layouts**: 2 to 16 pages per sheet (right-to-left order in Arabic), auto-pack photos, photo/passport grid with cut marks,
-   ID card front and back on one page, poster with overlap and labels, booklet, watermark, page numbers, mirror.
-5. **Manual duplex**: planner with blank-page handling, G3410 defaults (FORWARD, no rotation, *unverified*),
-   4-page test to learn the flip direction, 50-sheet batches, ink drying countdown, jam recovery.
-6. **Colour**: ring-around calibration by eye (3 rounds), manual sliders, profiles per paper type and quality.
-7. **Extras**: presets, print history with reprint.
+**Editing and colour**
+- A light editor before printing: crop, turn, light and colour, text and drawing.
+- Colour calibration: print a chart with ramps of each primary, a brightness ramp, skin tones and your
+  own photo, then tune with sliders and a before/after preview. Profiles are kept per paper type.
+- Template pages: lined, graph, dots, isometric, music, Cornell notes and a ruler frame.
 
-## Not done yet (simplified on purpose or left for later)
+**Scanning**
+- Scans from the printer's glass over eSCL (AirScan) or WSD, whichever the printer answers.
+- Reorder and rotate pages, add camera or gallery photos, export one PDF or JPEGs, or print a copy.
 
-- Hilt, Room and DataStore: replaced by a small manual container and JSON files (`AppContainer`, `JsonStore`).
-- Camera-based colour calibration (CameraX), ICC profiles (LittleCMS), AGSL preview shaders.
-- URF (AirPrint raster) output, eSCL scanning, Android PrintService plug-in, widget and quick-settings tile, ink cost estimate.
-- Locked PDFs on Android 8 to 14 (the platform PDF renderer only takes passwords from Android 15).
-- The G3410 duplex flip direction is a guess until the in-app test sheet confirms it.
+**Look and feel**
+- Arabic and English, laid out right-to-left in Arabic.
+- Light, dark and pure black themes, five palettes, Material You colours on Android 12+, three corner styles.
+
+## Download
+
+Get the APK from the [releases page](https://github.com/weebos2/printrev/releases).
+Android 8.0 or newer. The APK is about 2.5 MB.
+
+Release APKs are currently signed with the maintainer's own key. If you build it yourself, uninstall the
+release first, since Android will not update an app signed with a different key.
+
+## Printers
+
+| Printer | Print | Scan | Notes |
+|---|---|---|---|
+| Canon PIXMA G3410 | yes | yes (WSD) | Shows up as "G3010 series". Two-sided by hand only. Borderless on photo paper. |
+| Other IPP Everywhere / Mopria printers | should work | eSCL or WSD | Not tested yet. Reports are welcome. |
+
+If you try it with another printer, please open a
+[printer report](https://github.com/weebos2/printrev/issues/new?template=printer_report.yml).
+It helps more than anything else.
+
+## Building
+
+You need Android Studio (Ladybug or newer) with SDK 35, or JDK 17 and the Android command line tools.
+
+```sh
+git clone https://github.com/weebos2/printrev.git
+cd printrev
+./gradlew :app:assembleDebug                 # debug APK in app/build/outputs/apk/debug/
+./gradlew :core:test :ipp:test :scan:test    # unit tests, plain JVM, no device needed
+```
+
+For a release build use `./gradlew :app:assembleRelease`. In Android Studio, run that Gradle task
+rather than the Run button: Run adds `testOnly`, and phones refuse to install such an APK by hand.
+
+## Project layout
+
+| Module | What is inside |
+|---|---|
+| `core` | Plain Kotlin: paper sizes, settings, page layout, two-sided planning, colour tables |
+| `ipp` | IPP client on top of [jipp](https://github.com/HPInc/jipp), PWG raster encoder |
+| `scan` | eSCL and WSD scanning clients |
+| `app` | Android: discovery, rendering, the print worker and the Compose screens |
+
+More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy
 
-No accounts, analytics or internet use. The app only talks to printers on the local network.
+No account, no analytics, no ads. The app only talks to printers on your local network.
 
+## Contributing
 
-## Scanning (v0.2)
+Bug reports, printer reports, translations and pull requests are all welcome.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
-The `scan` module (pure Kotlin, unit-tested against fake scanners) talks to the scanner built into the printer:
+## Credits
 
-- **eSCL / AirScan** (`/eSCL/ScannerCapabilities`, `ScanJobs`, `NextDocument`) and **WSD / WS-Scan** (WS-Discovery on UDP 3702, then SOAP `CreateScanJob` / `RetrieveImage` with MTOM). The app probes the printer's address and uses whichever answers; Canon PIXMA G models differ, so both are supported.
-- Scanned pages stack up in the Scan tab: reorder, rotate, delete, full-screen preview; camera and gallery photos can be added too (also the fallback when the scanner does not answer).
-- Export: one PDF (JPEG pages stored without recompression, real paper size from the scan resolution), share, or save JPEGs to Pictures/PrintRev.
-- Print and quick copy go through the normal queue. Two-sided printing of scans always uses the manual duplex wizard, because the G3410 cannot turn paper over by itself.
-- "Two-sided original": the app asks for each sheet's front, then its back, so the stack is in print order.
+- [jipp](https://github.com/HPInc/jipp) by HP Inc., MIT licence
+- [IBM Plex Sans Arabic](https://github.com/IBM/plex), SIL Open Font Licence
+- Jetpack Compose and the AndroidX libraries, Apache 2.0
 
-Not yet verified on a real G3410: which of the two scan protocols the printer answers. If the Scan tab says the scanner did not answer, check that the printer and phone are on the same Wi-Fi and that WSD / Bonjour are enabled in the printer's LAN settings.
+## Licence
+
+PrintRev is free software under the [GNU General Public License v3.0](LICENSE).
+You may use, study, share and change it; changed versions you share must stay under the same licence.

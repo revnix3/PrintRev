@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please search the existing issues first, and write one problem per report.
+        يمكنك الكتابة بالعربية.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add a PDF with 3 pages
+        2. Open Settings, choose 2 per sheet
+        3. Press Print
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PrintRev version
+      description: Settings, at the bottom of the page
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Samsung Galaxy A52, Android 14"
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer model
+      placeholder: "Canon PIXMA G3410"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or logs
+      description: A screenshot, a photo of the printed page, or the diagnostics file from Settings helps a lot.
