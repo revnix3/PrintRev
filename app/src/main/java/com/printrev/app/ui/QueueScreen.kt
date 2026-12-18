@@ -275,7 +275,8 @@ fun statusText(s: JobStatus): String = stringResource(when (s) {
 @Composable
 private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting: Int, onAdd: () -> Unit, onScan: () -> Unit) {
     val caps = printer?.capabilities
-    val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
+    // One hue, darkening toward the corner: reads like a pool of ink rather than a rainbow.
+    val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.Color.Black, 0.38f)))
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(brush)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

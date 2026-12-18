@@ -91,8 +91,8 @@ import java.util.Date
 /** Full-screen page with a back arrow, used by every screen opened from a tab. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SubPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Scaffold(topBar = {
+fun SubPage(title: String, onClose: () -> Unit, bottomBar: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    Scaffold(bottomBar = bottomBar, topBar = {
         TopAppBar(
             title = { Text(title) },
             navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
