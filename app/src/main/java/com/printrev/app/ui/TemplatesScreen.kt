@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -87,12 +88,21 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
     var pages by rememberSaveable { mutableIntStateOf(1) }
     val paper = templatePapers[paperIdx]
 
-    SubPage(stringResource(R.string.tpl_title), onClose) {
+    SubPage(stringResource(R.string.tpl_title), onClose, bottomBar = {
+        // The add button stays in reach while the options scroll.
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Button(onClick = { vm.addTemplate(kind, paper, spacing, pages, rtl); onClose() },
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)) {
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.tpl_add) + " · " + templateName(kind) + " × " + pages)
+            }
+        }
+    }) {
         // Large preview of the chosen page.
         val big by templateBitmap(kind, paper, spacing, rtl, 900)
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             Crossfade(big, label = "tpl") { b ->
-                Box(Modifier.fillMaxWidth(0.62f).aspectRatio((paper.widthMm / paper.heightMm).toFloat())
+                Box(Modifier.fillMaxWidth(0.5f).aspectRatio((paper.widthMm / paper.heightMm).toFloat())
                     .shadow(6.dp, MaterialTheme.shapes.extraSmall).background(androidx.compose.ui.graphics.Color.White)) {
                     if (b != null) Image(b.asImageBitmap(), templateName(kind), Modifier.fillMaxWidth())
                 }
@@ -142,10 +152,6 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
             listOf(1, 5, 10, 20).forEach { n -> FilterChip(selected = pages == n, onClick = { pages = n }, label = { Text(n.toString()) }) }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { vm.addTemplate(kind, paper, spacing, pages, rtl); onClose() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.tpl_add))
-        }
         Note(stringResource(R.string.tpl_note))
     }
 }
