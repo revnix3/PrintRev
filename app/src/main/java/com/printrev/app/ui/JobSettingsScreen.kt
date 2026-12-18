@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
@@ -170,11 +171,17 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
             // Preview of the first sheet.
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Box(Modifier.fillMaxWidth().height(240.dp).padding(14.dp), contentAlignment = Alignment.Center) {
+            // Tapping the preview opens hand placement when one page sits on each sheet.
+            val canPlace = s.special == SpecialLayout.NONE && s.nUp == 1 && preview != null
+            Surface(onClick = { placing = true }, enabled = canPlace, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Box(Modifier.fillMaxWidth().height(220.dp).padding(14.dp), contentAlignment = Alignment.Center) {
                     preview?.let { bmp ->
                         Image(bmp.asImageBitmap(), contentDescription = stringResource(R.string.preview), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     } ?: Text(stringResource(R.string.preview_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (canPlace) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.BottomEnd)) {
+                        Icon(Icons.Outlined.OpenWith, stringResource(R.string.place_title), Modifier.padding(8.dp).size(20.dp))
+                    }
                 }
             }
             info?.let { Note(stringResource(R.string.preview_info, it.sides, it.sheets)) }
@@ -383,7 +390,7 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
 
 /** A folding group: icon, title and a light one-line summary of what is set inside. */
 @Composable
-private fun Fold(key: String, icon: ImageVector, title: String, summary: String, expanded: Boolean, onToggle: (String) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Fold(key: String, icon: ImageVector, title: String, summary: String, expanded: Boolean, onToggle: (String) -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "fold")
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column {

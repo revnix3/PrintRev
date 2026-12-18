@@ -66,6 +66,7 @@ sealed class Page {
     object Color : Page()
     object History : Page()
     object Templates : Page()
+    data class Editor(val itemId: String) : Page()
 }
 
 class MainActivity : ComponentActivity() {
@@ -149,6 +150,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
             Page.Color -> ColorScreen(vm) { page = null }
             Page.History -> HistoryScreen(vm) { page = null }
             Page.Templates -> TemplatesScreen(vm) { page = null }
+            is Page.Editor -> EditorScreen(vm, p.itemId) { page = null }
             null -> Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
@@ -164,7 +166,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
                 val m = Modifier.padding(pad)
                 Crossfade(targetState = tab, animationSpec = tween(200), label = "tabs") { t ->
                     when (t) {
-                        Tab.QUEUE -> QueueScreen(vm, m, openSettings = { page = Page.JobSettings(it) }, openDuplex = { page = Page.Duplex }, openScan = { tab = Tab.SCAN })
+                        Tab.QUEUE -> QueueScreen(vm, m, openSettings = { page = Page.JobSettings(it) }, openDuplex = { page = Page.Duplex }, openScan = { tab = Tab.SCAN }, openEditor = { page = Page.Editor(it) })
                         Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { tab = Tab.PRINTERS })
                         Tab.PRINTERS -> PrintersScreen(vm, m)
                         Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { tab = Tab.SCAN }, openTemplates = { page = Page.Templates })

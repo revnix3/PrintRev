@@ -1,5 +1,6 @@
 package com.printrev.app.print
 
+import com.printrev.app.render.TestPages
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
@@ -113,7 +114,9 @@ class PrintEngine(private val context: Context, private val c: AppContainer) {
             val format = caps.chooseFormat(singlePhoto) ?: DocumentFormats.PDF
             val profile = c.settings.value.colorProfiles.firstOrNull { it.id == settings.colorProfileId }
                 ?: c.settings.value.profileFor(c.queue.value.printerId ?: c.settings.value.defaultPrinterId, settings.mediaType, settings.quality)
-            val lut = if (settings.colorMode == ColorMode.COLOR) profile?.takeIf { !it.adjustments.isNeutral }?.lut()?.toByteLut() else null
+            // Colour test pages already carry the adjustments being tried; a saved profile on top would count twice.
+            val testing = items.all { it.kind == SourceKind.TEST_PAGE && TestPages.isCalibration(it.uri) }
+            val lut = if (settings.colorMode == ColorMode.COLOR && !testing) profile?.takeIf { !it.adjustments.isNeutral }?.lut()?.toByteLut() else null
             return PreparedJob(docs, sidesByFile, fmt, settings, format, lut)
         } catch (e: Throwable) {
             docs.forEach { runCatching { it.close() } }

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -83,7 +84,7 @@ import com.printrev.core.model.QueueItem
 import com.printrev.core.model.SourceKind
 
 @Composable
-fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) -> Unit, openDuplex: () -> Unit, openScan: () -> Unit) {
+fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) -> Unit, openDuplex: () -> Unit, openScan: () -> Unit, openEditor: (String) -> Unit = {}) {
     val queue by vm.queue.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -98,7 +99,7 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
         QueueRow(
             item, queue.batchSettings.let { item.settings ?: it }.duplex != DuplexMode.OFF,
             onUp = { vm.move(item.id, -1) }, onDown = { vm.move(item.id, 1) },
-            onSettings = { openSettings(item.id) }, onRemove = { vm.remove(item.id) },
+            onSettings = { openSettings(item.id) }, onEdit = { openEditor(item.id) }, onRemove = { vm.remove(item.id) },
             onCancel = { vm.cancelItem(item.id) }, onRetry = { vm.retry(item.id) },
             onResume = { fromStart -> vm.resume(item.id, fromStart) },
             onPassword = { passwordFor = item }, onDuplex = { vm.startDuplex(listOf(item)); openDuplex() },
@@ -202,7 +203,7 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
 @Composable
 private fun QueueRow(
     item: QueueItem, duplex: Boolean,
-    onUp: () -> Unit, onDown: () -> Unit, onSettings: () -> Unit, onRemove: () -> Unit,
+    onUp: () -> Unit, onDown: () -> Unit, onSettings: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit,
     onCancel: () -> Unit, onRetry: () -> Unit, onResume: (Boolean) -> Unit, onPassword: () -> Unit, onDuplex: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -250,6 +251,8 @@ private fun QueueRow(
                     else -> {}
                 }
                 Spacer(Modifier.weight(1f))
+                val editable = item.kind != SourceKind.TEST_PAGE && (item.status == JobStatus.WAITING || item.status == JobStatus.FAILED || item.status == JobStatus.CANCELLED)
+                if (editable) TextButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.ed_open)) }
                 TextButton(onClick = onSettings) { Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.settings_short)) }
                 if (item.status != JobStatus.PRINTING && item.status != JobStatus.PREPARING) {
                     IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, stringResource(R.string.remove), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
