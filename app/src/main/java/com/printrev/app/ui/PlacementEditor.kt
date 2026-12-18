@@ -1,6 +1,7 @@
 package com.printrev.app.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.West
@@ -50,8 +52,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.printrev.app.R
 import com.printrev.core.model.PrintSettings
 import kotlin.math.roundToInt
@@ -78,58 +78,58 @@ fun PlacementEditor(s: PrintSettings, preview: Bitmap?, onChange: (PrintSettings
         change(current)
     }
 
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                    Text(stringResource(R.string.place_title), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.place_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    // Drawn over the settings page rather than in a dialog window, so it keeps clear of the system bars.
+    BackHandler(onBack = onDone)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text(stringResource(R.string.place_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.place_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
 
-                // The sheet. Gestures are read on the sheet box so pixels map straight to millimetres.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(20.dp),
-                    contentAlignment = Alignment.Center) {
-                    val ratio = (sheetW / sheetH).toFloat()
-                    val density = LocalDensity.current
-                    val boxW = with(density) { maxWidth.toPx() }
-                    val boxH = with(density) { maxHeight.toPx() }
-                    val shownW = if (boxW / boxH > ratio) boxH * ratio else boxW
-                    val mmPerPx = sheetW / shownW
-                    Box(Modifier.wrapContentSize().aspectRatio(ratio).shadow(6.dp).background(Color.White)
-                        .pointerInput(mmPerPx) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                set(zoom = current.placeZoom * zoom,
-                                    dx = current.placeOffsetXmm + pan.x * mmPerPx,
-                                    dy = current.placeOffsetYmm + pan.y * mmPerPx)
-                            }
-                        }) {
-                        preview?.let { Image(it.asImageBitmap(), stringResource(R.string.preview), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-                    }
+            // The sheet. Gestures are read on the sheet box so pixels map straight to millimetres.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(20.dp),
+                contentAlignment = Alignment.Center) {
+                val ratio = (sheetW / sheetH).toFloat()
+                val density = LocalDensity.current
+                val boxW = with(density) { maxWidth.toPx() }
+                val boxH = with(density) { maxHeight.toPx() }
+                val shownW = if (boxW / boxH > ratio) boxH * ratio else boxW
+                val mmPerPx = sheetW / shownW
+                Box(Modifier.wrapContentSize().aspectRatio(ratio).shadow(6.dp).background(Color.White)
+                    .pointerInput(mmPerPx) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            set(zoom = current.placeZoom * zoom,
+                                dx = current.placeOffsetXmm + pan.x * mmPerPx,
+                                dy = current.placeOffsetYmm + pan.y * mmPerPx)
+                        }
+                    }) {
+                    preview?.let { Image(it.asImageBitmap(), stringResource(R.string.preview), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
                 }
+            }
 
-                // Readout and fine controls.
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.place_state, (current.placeZoom * 100).roundToInt(), current.placeOffsetXmm.roundToInt(), current.placeOffsetYmm.roundToInt()),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalIconButton(onClick = { set(zoom = current.placeZoom - 0.05) }) { Icon(Icons.Filled.ZoomOut, stringResource(R.string.place_zoom_out)) }
-                        FilledTonalIconButton(onClick = { set(zoom = current.placeZoom + 0.05) }) { Icon(Icons.Filled.ZoomIn, stringResource(R.string.place_zoom_in)) }
-                        Spacer(Modifier.width(6.dp))
-                        listOf(1, 5).forEach { n -> FilterChip(selected = step == n, onClick = { step = n }, label = { Text(stringResource(R.string.tpl_mm, n.toString())) }) }
-                        Spacer(Modifier.weight(1f))
-                        FilledTonalIconButton(onClick = { set(zoom = 1.0, dx = 0.0, dy = 0.0) }) { Icon(Icons.Filled.CenterFocusStrong, stringResource(R.string.place_reset)) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // Arrows describe where the page goes on the sheet, so they do not flip in right-to-left layouts.
-                        FilledTonalIconButton(onClick = { set(dx = current.placeOffsetXmm - step) }) { Icon(Icons.Filled.West, null) }
-                        FilledTonalIconButton(onClick = { set(dy = current.placeOffsetYmm - step) }) { Icon(Icons.Filled.ArrowUpward, null) }
-                        FilledTonalIconButton(onClick = { set(dy = current.placeOffsetYmm + step) }) { Icon(Icons.Filled.ArrowDownward, null) }
-                        FilledTonalIconButton(onClick = { set(dx = current.placeOffsetXmm + step) }) { Icon(Icons.Filled.East, null) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { set(zoom = 1.0, dx = 0.0, dy = 0.0) }, Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.place_reset)) }
-                        Button(onClick = onDone, Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.place_done)) }
-                    }
+            // Readout and fine controls.
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.place_state, (current.placeZoom * 100).roundToInt(), current.placeOffsetXmm.roundToInt(), current.placeOffsetYmm.roundToInt()),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilledTonalIconButton(onClick = { set(zoom = current.placeZoom - 0.05) }) { Icon(Icons.Filled.ZoomOut, stringResource(R.string.place_zoom_out)) }
+                    FilledTonalIconButton(onClick = { set(zoom = current.placeZoom + 0.05) }) { Icon(Icons.Filled.ZoomIn, stringResource(R.string.place_zoom_in)) }
+                    Spacer(Modifier.width(6.dp))
+                    listOf(1, 5).forEach { n -> FilterChip(selected = step == n, onClick = { step = n }, label = { Text(stringResource(R.string.tpl_mm, n.toString())) }) }
+                    Spacer(Modifier.weight(1f))
+                    FilledTonalIconButton(onClick = { set(zoom = 1.0, dx = 0.0, dy = 0.0) }) { Icon(Icons.Filled.CenterFocusStrong, stringResource(R.string.place_reset)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Arrows describe where the page goes on the sheet, so they do not flip in right-to-left layouts.
+                    FilledTonalIconButton(onClick = { set(dx = current.placeOffsetXmm - step) }) { Icon(Icons.Filled.West, null) }
+                    FilledTonalIconButton(onClick = { set(dy = current.placeOffsetYmm - step) }) { Icon(Icons.Filled.ArrowUpward, null) }
+                    FilledTonalIconButton(onClick = { set(dy = current.placeOffsetYmm + step) }) { Icon(Icons.Filled.ArrowDownward, null) }
+                    FilledTonalIconButton(onClick = { set(dx = current.placeOffsetXmm + step) }) { Icon(Icons.Filled.East, null) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { set(zoom = 1.0, dx = 0.0, dy = 0.0) }, Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.place_reset)) }
+                    Button(onClick = onDone, Modifier.weight(1f).height(50.dp)) { Text(stringResource(R.string.place_done)) }
                 }
             }
         }

@@ -147,6 +147,7 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
         onClose()
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -378,6 +379,7 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
     }
 
     if (placing) PlacementEditor(s, preview, onChange = { s = it }, onDone = { placing = false })
+    }
 
     if (savePreset) {
         var name by remember { mutableStateOf("") }
