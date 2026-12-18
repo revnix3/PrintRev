@@ -1,0 +1,231 @@
+package com.printrev.app.print
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.printrev.app.PrintRevApp
+import com.printrev.app.R
+import com.printrev.app.container
+import com.printrev.app.data.DuplexSession
+import com.printrev.app.render.DocumentException
+import com.printrev.app.ui.MainActivity
+import com.printrev.core.layout.PrintOrder
+import com.printrev.core.model.DuplexMode
+import com.printrev.core.model.HistoryEntry
+import com.printrev.core.model.JobStatus
+import com.printrev.core.model.QueueItem
+import com.printrev.core.model.SourceKind
+import com.printrev.core.model.SpecialLayout
+import com.printrev.ipp.IppException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Prints the queue in the background as a foreground job (WorkManager), so it continues with the
+ * screen off. Progress is checkpointed per tray-load, so a restart never prints a finished part twice.
+ * Mode "duplex" prints one pass of the current two-sided chunk.
+ */
+class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    private val c = ctx.container
+
+    override suspend fun doWork(): Result {
+        setForegroundSafely(notification(applicationContext.getString(R.string.notif_preparing), 0, 0))
+        return try {
+            if (inputData.getString(KEY_MODE) == MODE_DUPLEX) runDuplexPass() else runQueue()
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } finally {
+            _progress.value = null
+        }
+    }
+
+    private suspend fun setForegroundSafely(info: ForegroundInfo) {
+        try { setForeground(info) } catch (_: Exception) { /* not allowed from background on some versions; keep running */ }
+    }
+
+    private fun setStatus(id: String, f: (QueueItem) -> QueueItem) {
+        c.queue.update { q -> q.copy(items = q.items.map { if (it.id == id) f(it) else it }) }
+    }
+
+    private suspend fun runQueue() {
+        // Anything left "printing" by a crash or reboot needs the user to decide (it may be half printed).
+        c.queue.update { q -> q.copy(items = q.items.map {
+            if (it.status == JobStatus.PRINTING || it.status == JobStatus.PREPARING) it.copy(status = JobStatus.NEEDS_USER, error = "interrupted") else it
+        }) }
+        while (true) {
+            val q = c.queue.value
+            if (q.paused) return
+            val item = q.items.firstOrNull { it.status == JobStatus.WAITING } ?: return
+            val settings = c.engine.effectiveSettings(item)
+            if (settings.duplex != DuplexMode.OFF) {
+                setStatus(item.id) { it.copy(status = JobStatus.NEEDS_USER, error = "use_duplex_wizard") }
+                continue
+            }
+            val group = if (settings.special == SpecialLayout.AUTO_PACK) {
+                val rest = q.items.dropWhile { it.id != item.id }.filter {
+                    it.status == JobStatus.WAITING && it.kind == SourceKind.IMAGE && c.engine.effectiveSettings(it).special == SpecialLayout.AUTO_PACK
+                }
+                if (item.kind == SourceKind.IMAGE) rest else listOf(item)
+            } else listOf(item)
+            val printer = c.engine.printer(q.printerId)
+            if (printer == null) { group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.FAILED, error = "no_printer") } }; return }
+            try {
+                group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.PREPARING, error = null) } }
+                val caps = printer.capabilities ?: c.engine.refreshCapabilities(printer)
+                c.engine.prepare(group, settings, caps).use { job ->
+                    group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.PRINTING) } }
+                    val order = job.sidesByFile.indices.flatMap { f -> PrintOrder.simplex(f, job.sidesByFile[f].size, settings.copies, settings.collate) }
+                    val already = item.sidesDone.coerceIn(0, order.size)
+                    val remaining = order.drop(already)
+                    var done = already
+                    // One printer job per tray load: the checkpoint after each is what makes resuming safe.
+                    for (chunk in remaining.chunked(q.trayCapacity.coerceAtLeast(1))) {
+                        if (c.queue.value.items.firstOrNull { it.id == item.id }?.status == JobStatus.CANCELLED) return@use
+                        c.engine.sendSides(printer, job, item.displayName, chunk.map { it to false }) { p ->
+                            _progress.value = p.copy(sidesSent = done + p.sidesSent, sidesTotal = order.size)
+                            notify(p.itemName, done + p.sidesSent, order.size)
+                        }
+                        done += chunk.size
+                        setStatus(item.id) { it.copy(sidesDone = done) }
+                        if (done < order.size) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
+                    }
+                    group.forEach { g ->
+                        setStatus(g.id) { it.copy(status = JobStatus.DONE, sidesDone = done, error = null) }
+                        c.history.add(HistoryEntry(g.id + "_" + System.currentTimeMillis(), g.displayName, g.uri, printer.name, done, done, settings, System.currentTimeMillis(), true))
+                    }
+                }
+            } catch (e: CancellationException) {
+                group.forEach { g -> setStatus(g.id) { if (it.status == JobStatus.PRINTING || it.status == JobStatus.PREPARING) it.copy(status = JobStatus.PAUSED) else it } }
+                throw e
+            } catch (e: IppException) {
+                com.printrev.core.Diag.error("print", "'${item.displayName}' failed (${e.userKey})", e)
+                group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.FAILED, error = e.userKey) } }
+            } catch (e: DocumentException) {
+                com.printrev.core.Diag.error("print", "'${item.displayName}' could not be opened (${e.key})", e)
+                group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.FAILED, error = e.key) } }
+            } catch (e: OutOfMemoryError) {
+                com.printrev.core.Diag.log("print", "'${item.displayName}' out of memory")
+                group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.FAILED, error = "out_of_memory") } }
+            } catch (e: Exception) {
+                com.printrev.core.Diag.error("print", "'${item.displayName}' unexpected", e)
+                group.forEach { g -> setStatus(g.id) { it.copy(status = JobStatus.FAILED, error = "unexpected:" + (e.message ?: e.javaClass.simpleName).take(120)) } }
+            }
+        }
+    }
+
+    private suspend fun runDuplexPass() {
+        val s = c.duplex.value
+        if (!s.active) return
+        val printer = c.engine.printer(s.printerId) ?: run { c.duplex.update { it.copy(error = "no_printer") }; return }
+        val profile = c.settings.value.paperPathFor(printer.id)
+        val front = s.phase == DuplexSession.PHASE_READY
+        c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_FRONTS else DuplexSession.PHASE_BACKS, error = null) }
+        try {
+            val caps = printer.capabilities ?: c.engine.refreshCapabilities(printer)
+            c.engine.prepare(s.items, s.settings, caps).use { job ->
+                val counts = job.sidesByFile.map { it.size }
+                val session = c.duplex.update { it.copy(fileSideCounts = counts) }
+                val plan = DuplexPlans.plan(session, profile, c.settings.value.duplexChunkSheets)
+                val chunk = plan.chunks.getOrNull(session.chunkIndex) ?: run { c.duplex.update { it.copy(active = false) }; return@use }
+                val steps = DuplexPlans.mapSteps(session, if (front) chunk.pass1 else chunk.pass2)
+                val name = s.items.firstOrNull()?.displayName ?: "PrintRev"
+                c.engine.sendDuplexPass(printer, job, name, steps) { p -> _progress.value = p; notify(p.itemName, p.sidesSent, p.sidesTotal) }
+                if (front) {
+                    c.duplex.update { it.copy(phase = DuplexSession.PHASE_FLIP, frontsDoneAt = System.currentTimeMillis()) }
+                    notifyAction(applicationContext.getString(R.string.notif_flip))
+                } else {
+                    val last = session.chunkIndex >= plan.chunks.size - 1
+                    c.duplex.update { it.copy(phase = DuplexSession.PHASE_CHUNK_DONE) }
+                    if (last && !session.calibration) {
+                        s.items.forEach { item ->
+                            setStatus(item.id) { it.copy(status = JobStatus.DONE, error = null) }
+                            c.history.add(HistoryEntry(item.id + "_" + System.currentTimeMillis(), item.displayName, item.uri, printer.name, plan.sheetCount, plan.sheetCount * 2, s.settings, System.currentTimeMillis(), true))
+                        }
+                    }
+                    notifyAction(applicationContext.getString(if (last) R.string.notif_duplex_done else R.string.notif_next_chunk))
+                }
+            }
+        } catch (e: CancellationException) {
+            c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_READY else DuplexSession.PHASE_FLIP, error = "cancelled") }
+            throw e
+        } catch (e: IppException) {
+            com.printrev.core.Diag.error("duplex", "pass failed (${e.userKey})", e)
+            c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_READY else DuplexSession.PHASE_FLIP, error = e.userKey) }
+        } catch (e: DocumentException) {
+            c.duplex.update { it.copy(phase = DuplexSession.PHASE_READY, error = e.key) }
+        } catch (e: Exception) {
+            com.printrev.core.Diag.error("duplex", "pass failed", e)
+            c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_READY else DuplexSession.PHASE_FLIP, error = "unexpected:" + (e.message ?: "").take(120)) }
+        }
+    }
+
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        applicationContext, 0, Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun notification(text: String, done: Int, total: Int) = run {
+        val n = NotificationCompat.Builder(applicationContext, PrintRevApp.CHANNEL_PRINT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(applicationContext.getString(R.string.notif_printing))
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent())
+            .setProgress(total, done, total == 0)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(NOTIF_ID, n)
+    }
+
+    private fun notify(name: String, done: Int, total: Int) {
+        try { NotificationManagerCompat.from(applicationContext).notify(NOTIF_ID, notification(applicationContext.getString(R.string.notif_progress, name, done, total), done, total).notification) }
+        catch (_: SecurityException) {}
+    }
+
+    private fun notifyAction(text: String) {
+        val n = NotificationCompat.Builder(applicationContext, PrintRevApp.CHANNEL_ACTION)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(applicationContext.getString(R.string.app_name))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent())
+            .build()
+        try { NotificationManagerCompat.from(applicationContext).notify(ACTION_ID, n) } catch (_: SecurityException) {}
+    }
+
+    companion object {
+        const val KEY_MODE = "mode"
+        const val MODE_QUEUE = "queue"
+        const val MODE_DUPLEX = "duplex"
+        const val WORK_NAME = "printrev_print"
+        private const val NOTIF_ID = 1001
+        private const val ACTION_ID = 1002
+
+        private val _progress = MutableStateFlow<Progress?>(null)
+        val progress: StateFlow<Progress?> get() = _progress
+
+        fun startQueue(context: Context) = enqueue(context, MODE_QUEUE, ExistingWorkPolicy.KEEP)
+        fun startDuplexPass(context: Context) = enqueue(context, MODE_DUPLEX, ExistingWorkPolicy.KEEP)
+        fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
+
+        private fun enqueue(context: Context, mode: String, policy: ExistingWorkPolicy) {
+            val req = OneTimeWorkRequestBuilder<PrintWorker>().setInputData(workDataOf(KEY_MODE to mode)).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, req)
+        }
+        fun workInfo(context: Context) = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME)
+    }
+}

@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.printpro.app"
+    namespace = "com.printrev.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.printpro.app"
+        applicationId = "com.printrev.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.3.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
