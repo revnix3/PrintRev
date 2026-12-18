@@ -20,6 +20,27 @@ object TestPages {
     const val DUPLEX_CAL = "duplexcal"
     const val COLOR_CHECK = "colorcheck"
     const val RING = "ring"
+    const val CAL_CHART = "calchart"
+
+    /** Pages that test colour: printed without any saved colour profile on top. */
+    fun isCalibration(uri: String): Boolean = uri.startsWith("printrev://test/$RING") || uri.startsWith("printrev://test/$CAL_CHART")
+
+    private fun adjArgs(a: ColorAdjustments) =
+        "b=${a.brightness}&c=${a.contrast}&s=${a.saturation}&gm=${a.gamma}&r=${a.redGain}&g=${a.greenGain}&bl=${a.blueGain}&bp=${a.blackPoint}"
+
+    private fun adjFrom(uri: Uri) = ColorAdjustments(
+        brightness = uri.getQueryParameter("b")?.toDoubleOrNull() ?: 0.0,
+        contrast = uri.getQueryParameter("c")?.toDoubleOrNull() ?: 0.0,
+        saturation = uri.getQueryParameter("s")?.toDoubleOrNull() ?: 0.0,
+        gamma = uri.getQueryParameter("gm")?.toDoubleOrNull() ?: 1.0,
+        redGain = uri.getQueryParameter("r")?.toDoubleOrNull() ?: 1.0,
+        greenGain = uri.getQueryParameter("g")?.toDoubleOrNull() ?: 1.0,
+        blueGain = uri.getQueryParameter("bl")?.toDoubleOrNull() ?: 1.0,
+        blackPoint = uri.getQueryParameter("bp")?.toDoubleOrNull() ?: 0.0,
+    )
+
+    fun calChartUri(a: ColorAdjustments, photo: String?): String =
+        uri(CAL_CHART, adjArgs(a) + (photo?.let { "&img=" + Uri.encode(it) } ?: ""))
 
     fun uri(name: String, args: String = ""): String = "printrev://test/$name" + if (args.isEmpty()) "" else "?$args"
 
@@ -43,6 +64,16 @@ object TestPages {
                     blueGain = uri.getQueryParameter("bl")?.toDoubleOrNull() ?: 1.0,
                 )
                 Drawn(1, 210.0, 297.0) { c, _, w, h -> ringAround(c, w, h, base, round) }
+            }
+            CAL_CHART -> {
+                val a = adjFrom(uri)
+                val img = uri.getQueryParameter("img")
+                Drawn(1, 210.0, 297.0) { c, _, w, h ->
+                    val raw = img?.let { CalChart.loadPhoto(context, Uri.parse(it), (w * 0.86f).toInt()) }
+                    val photo = raw?.let { CalChart.adjust(it, a).also { _ -> it.recycle() } }
+                    CalChart.drawPage(c, w, h, a, photo)
+                    photo?.recycle()
+                }
             }
             in Templates.all -> {
                 val wMm = uri.getQueryParameter("w")?.toDoubleOrNull() ?: 210.0

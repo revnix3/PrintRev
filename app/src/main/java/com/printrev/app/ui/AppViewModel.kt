@@ -204,6 +204,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun update(id: String, f: (QueueItem) -> QueueItem) =
         c.queue.update { q -> q.copy(items = q.items.map { if (it.id == id) f(it) else it }) }
 
+    // ---------------- light editor ----------------
+
+    /** Renders [page] of [item] so its long side is about [maxLong] pixels, for editing. */
+    suspend fun loadForEdit(item: QueueItem, page: Int, maxLong: Int): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            Documents.open(getApplication(), Uri.parse(item.uri), item.kind, item.mimeType, item.password).use { doc ->
+                val (wMm, hMm) = doc.pageSizeMm(page.coerceIn(0, doc.pageCount - 1))
+                // Pages are drawn at up to 300 dpi; pictures at their own size, both capped at maxLong.
+                val natural = if (item.kind == SourceKind.IMAGE) maxLong.toDouble() else maxOf(wMm, hMm) / 25.4 * 300
+                val long = minOf(maxLong.toDouble(), natural)
+                val k = long / maxOf(wMm, hMm)
+                doc.render(page, (wMm * k).toInt().coerceAtLeast(1), (hMm * k).toInt().coerceAtLeast(1))
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) { say("err_cannot_open", item.displayName) }
+            null
+        }
+    }
+
+    /**
+     * Saves the edit at full size. A picture is replaced by its edited copy; an edited page of a PDF or
+     * text file is added as a new picture right after the file, so the original stays untouched.
+     */
+    fun saveEdit(item: QueueItem, page: Int, e: com.printrev.app.render.EditState, done: () -> Unit) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val app = getApplication<Application>()
+            val am = app.getSystemService(android.app.ActivityManager::class.java)
+            val maxLong = if (am?.isLowRamDevice == true) 2000 else 3200
+            try {
+                val src = loadForEdit(item, page, maxLong) ?: return@launch
+                val out = com.printrev.app.render.EditPipeline.render(src, e)
+                src.recycle()
+                val dir = java.io.File(app.filesDir, "queue_files").apply { mkdirs() }
+                val f = java.io.File(dir, "${System.currentTimeMillis()}_edit.jpg")
+                f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                out.recycle()
+                val uri = Uri.fromFile(f).toString()
+                if (item.kind == SourceKind.IMAGE) {
+                    val old = item.uri
+                    update(item.id) { it.copy(uri = uri, mimeType = "image/jpeg") }
+                    LocalCopies.delete(old)
+                    withContext(Dispatchers.Main) { say("edit_saved") }
+                } else {
+                    val name = app.getString(com.printrev.app.R.string.ed_page_name, item.displayName.substringBeforeLast('.'), page + 1)
+                    val added = QueueItem(UUID.randomUUID().toString(), uri, name, "image/jpeg", SourceKind.IMAGE, 1,
+                        settings = item.settings, addedAt = System.currentTimeMillis())
+                    c.queue.update { q ->
+                        val i = q.items.indexOfFirst { it.id == item.id }
+                        q.copy(items = q.items.toMutableList().apply { add(if (i < 0) size else i + 1, added) })
+                    }
+                    withContext(Dispatchers.Main) { say("edit_page_added") }
+                }
+            } catch (t: Throwable) {
+                withContext(Dispatchers.Main) { say("err_cannot_open", item.displayName) }
+            } finally {
+                withContext(Dispatchers.Main) { done() }
+            }
+        }
+    }
+
     fun remove(id: String) {
         val item = c.queue.value.items.firstOrNull { it.id == id } ?: return
         c.queue.update { q -> q.copy(items = q.items.filterNot { it.id == id }) }
@@ -476,6 +536,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         c.settings.update { s -> s.copy(colorProfiles = s.colorProfiles.filterNot { it.printerId == printerId && it.mediaType == mediaType && it.quality == quality.name } + p) }
         _ring.value = RingState()
         say("profile_saved")
+    }
+
+    // ---------------- calibration chart ----------------
+
+    private val _calPhoto = MutableStateFlow<String?>(null)
+    /** The user's own picture used on the calibration chart (a local copy), or null for ramps only. */
+    val calPhoto: StateFlow<String?> get() = _calPhoto
+
+    fun setCalPhoto(u: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val (name, _) = describe(u)
+                val local = LocalCopies.copy(getApplication(), u, "cal_" + name)
+                _calPhoto.value?.let { LocalCopies.delete(it) }
+                _calPhoto.value = local.toString()
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_cannot_open") }
+            }
+        }
+    }
+
+    fun clearCalPhoto() { _calPhoto.value?.let { LocalCopies.delete(it) }; _calPhoto.value = null }
+
+    /** Small copy of the chart photo for the live preview. */
+    suspend fun calPhotoSmall(): Bitmap? = withContext(Dispatchers.IO) {
+        _calPhoto.value?.let { com.printrev.app.render.CalChart.loadPhoto(getApplication(), Uri.parse(it), 560) }
+    }
+
+    /** Queues the A4 chart drawn with [adj], so the print can be compared with the screen. */
+    fun printCalChart(adj: ColorAdjustments, mediaType: String, quality: com.printrev.core.model.PrintQuality) {
+        val item = QueueItem(UUID.randomUUID().toString(), TestPages.calChartUri(adj, _calPhoto.value), getApplication<Application>().getString(com.printrev.app.R.string.cal_chart_name),
+            "application/x-printrev-test", SourceKind.TEST_PAGE, pageCount = 1,
+            settings = PrintSettings(media = PaperSizes.A4, mediaType = mediaType, quality = quality, scaleMode = com.printrev.core.model.ScaleMode.FIT),
+            addedAt = System.currentTimeMillis())
+        c.queue.update { it.copy(items = it.items + item) }
+        PrintWorker.startQueue(getApplication())
+        say("cal_chart_sent")
     }
 
     fun deleteProfile(id: String) = c.settings.update { s -> s.copy(colorProfiles = s.colorProfiles.filterNot { it.id == id }) }
