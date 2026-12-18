@@ -138,14 +138,14 @@ fun ColorScreen(vm: AppViewModel, onClose: () -> Unit) {
 
         val f = "%+.0f"
         Fold("light", Icons.Outlined.Contrast, stringResource(R.string.cal_light),
-            stringResource(R.string.cal_light_sum, f.format(adj.brightness * 100), f.format(adj.contrast * 100), f.format((adj.gamma - 1) * 100)), "light" in open, ::toggle) {
+            stringResource(R.string.cal_light_sum, f.format(adj.brightness / 0.5 * 100), f.format(adj.contrast / 0.5 * 100), f.format((adj.gamma - 1) / 0.6 * 100)), "light" in open, ::toggle) {
             CalSlider(stringResource(R.string.adj_brightness), adj.brightness, -0.5..0.5, 0.0) { adj = adj.copy(brightness = it) }
             CalSlider(stringResource(R.string.adj_contrast), adj.contrast, -0.5..0.5, 0.0) { adj = adj.copy(contrast = it) }
             CalSlider(stringResource(R.string.cal_midtones), adj.gamma, 0.6..1.6, 1.0) { adj = adj.copy(gamma = it) }
             CalSlider(stringResource(R.string.cal_black), adj.blackPoint, 0.0..0.2, 0.0) { adj = adj.copy(blackPoint = it) }
         }
         Fold("colour", Icons.Outlined.Palette, stringResource(R.string.cal_colour),
-            stringResource(R.string.cal_colour_sum, f.format(adj.saturation * 100), f.format((adj.redGain - 1) * 100), f.format((adj.greenGain - 1) * 100), f.format((adj.blueGain - 1) * 100)),
+            stringResource(R.string.cal_colour_sum, f.format(adj.saturation / 0.5 * 100), f.format((adj.redGain - 1) / 0.2 * 100), f.format((adj.greenGain - 1) / 0.2 * 100), f.format((adj.blueGain - 1) / 0.2 * 100)),
             "colour" in open, ::toggle) {
             CalSlider(stringResource(R.string.adj_saturation), adj.saturation, -0.5..0.5, 0.0) { adj = adj.copy(saturation = it) }
             CalSlider(stringResource(R.string.adj_red), adj.redGain, 0.8..1.2, 1.0) { adj = adj.copy(redGain = it) }
