@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- The first tap on a calibration slider could throw it to the far end, because the Reset button
+  appeared under the finger and pushed the slider down.
+- Slider labels and section summaries in calibration could differ by one.
+- "1 pages" and "1 sides on 1 sheets": counts now read "Pages: 1" and "Sides: 1 · sheets: 1".
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

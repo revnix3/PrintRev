@@ -197,7 +197,7 @@
     <string name="poster_columns">Poster width</string>
     <string name="presets">Saved settings</string>
     <string name="preview">Preview</string>
-    <string name="preview_info">%1$d sides on %2$d sheets</string>
+    <string name="preview_info">Sides: %1$d · sheets: %2$d</string>
     <string name="preview_none">No preview yet</string>
     <string name="print_n">Print (%1$d)</string>
     <string name="print_with_android">Print with Android\'s print service</string>
@@ -413,7 +413,7 @@
     <string name="hero_no_printer">No printer yet</string>
     <string name="hero_waiting_n">%1$d waiting</string>
     <string name="tool_scan_sub">Pages from the printer\'s glass</string>
-    <string name="doc_pages">%1$d pages</string>
+    <string name="doc_pages">Pages: %1$d</string>
     <string name="set_diag">Diagnostics</string>
     <string name="diag_sub">What the printer and scanner answered, for fixing problems. Contains addresses and settings, never your files.</string>
     <string name="diag_share">Share report</string>
