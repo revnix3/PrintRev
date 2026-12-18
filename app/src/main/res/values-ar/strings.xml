@@ -196,7 +196,7 @@
     <string name="poster_columns">عرض الملصق</string>
     <string name="presets">إعدادات محفوظة</string>
     <string name="preview">معاينة</string>
-    <string name="preview_info">%1$d وجه على %2$d ورقة</string>
+    <string name="preview_info">الأوجه: %1$d · الأوراق: %2$d</string>
     <string name="preview_none">لا توجد معاينة بعد</string>
     <string name="print_n">طباعة (%1$d)</string>
     <string name="print_with_android">الطباعة عبر خدمة أندرويد</string>

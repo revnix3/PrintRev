@@ -62,6 +62,7 @@ import com.printrev.core.model.PrintQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /**
  * Colour calibration. Print the chart (ramps of each primary, a brightness ramp, skin tones and,
@@ -136,7 +137,7 @@ fun ColorScreen(vm: AppViewModel, onClose: () -> Unit) {
             Choice(stringResource(R.string.quality), quality, PrintQuality.entries, { qualityLabel(it) }, enabled = !ring.active) { quality = it }
         }
 
-        val f = "%+.0f"
+        val f = "%+.0f" // same rounding as the slider labels
         Fold("light", Icons.Outlined.Contrast, stringResource(R.string.cal_light),
             stringResource(R.string.cal_light_sum, f.format(adj.brightness / 0.5 * 100), f.format(adj.contrast / 0.5 * 100), f.format((adj.gamma - 1) / 0.6 * 100)), "light" in open, ::toggle) {
             CalSlider(stringResource(R.string.adj_brightness), adj.brightness, -0.5..0.5, 0.0) { adj = adj.copy(brightness = it) }
@@ -229,9 +230,10 @@ private fun CalSlider(label: String, value: Double, range: ClosedFloatingPointRa
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            val pct = ((value - neutral) / (range.endInclusive - neutral).coerceAtLeast(1e-6) * 100).toInt()
+            val pct = ((value - neutral) / (range.endInclusive - neutral).coerceAtLeast(1e-6) * 100).roundToInt()
             Text(if (pct > 0) "+$pct" else "$pct", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (value != neutral) TextButton(onClick = { onChange(neutral) }) { Text(stringResource(R.string.reset)) }
+            // Always laid out, so the slider does not jump down while it is being touched.
+            TextButton(onClick = { onChange(neutral) }, enabled = value != neutral) { Text(stringResource(R.string.reset)) }
         }
         Slider(value = value.toFloat(), onValueChange = { onChange(it.toDouble()) },
             valueRange = range.start.toFloat()..range.endInclusive.toFloat())
