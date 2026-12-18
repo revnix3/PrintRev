@@ -461,4 +461,32 @@
     <string name="tpl_note">Printed at actual size, so the spacing is exact. Lines are light grey to save ink.</string>
     <string name="tpl_queue_name">%1$s page × %2$d</string>
     <string name="msg_template_added">Template added to the queue</string>
+    <!-- 0.4: print settings scope, folding sections, hand placement -->
+    <string name="print_settings">Print settings</string>
+    <string name="applies_to">Apply to</string>
+    <string name="scope_all">All files</string>
+    <string name="scope_this">This file</string>
+    <string name="scope_pick">Choose…</string>
+    <string name="scope_all_sub">Every file that has no settings of its own uses these.</string>
+    <string name="scope_this_sub">Only this file. The others keep their settings.</string>
+    <string name="scope_pick_sub">Tick the files that should get these settings.</string>
+    <string name="save_for_all">Save for all files</string>
+    <string name="save_for_this">Save for this file</string>
+    <string name="save_for_n">Save for %1$d files</string>
+    <string name="sec_extras">Extras</string>
+    <string name="n_per_sheet">%1$d per sheet</string>
+    <string name="sum_numbers">page numbers</string>
+    <string name="sum_mirror">mirrored</string>
+    <string name="sum_none">Nothing added</string>
+    <string name="sum_dx_long">Two-sided, long edge</string>
+    <string name="sum_dx_short">Two-sided, short edge</string>
+    <string name="place_title">Move and resize by hand</string>
+    <string name="place_sub">Drag the page on the sheet and pinch to zoom</string>
+    <string name="place_hint">Drag to move, pinch to zoom, or use the buttons below.</string>
+    <string name="place_state">%1$d%% · %2$d, %3$d mm</string>
+    <string name="place_moved">moved by hand</string>
+    <string name="place_reset">Reset</string>
+    <string name="place_done">Done</string>
+    <string name="place_zoom_in">Zoom in</string>
+    <string name="place_zoom_out">Zoom out</string>
 </resources>

@@ -39,6 +39,7 @@ import com.printrev.ipp.PrinterUris
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -289,11 +290,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _previewInfo = MutableStateFlow<PreviewInfo?>(null)
     val previewInfo: StateFlow<PreviewInfo?> get() = _previewInfo
 
-    /** Renders the first side of [item] with [s] at low resolution for the settings screen. */
+    private var previewJob: kotlinx.coroutines.Job? = null
+
+    /** Renders the first side of [item] with [s] at low resolution for the settings screen. A newer call cancels an older one. */
     fun renderPreview(item: QueueItem?, s: PrintSettings) {
+        previewJob?.cancel()
         val target = item ?: c.queue.value.items.firstOrNull { it.status == JobStatus.WAITING } ?: run { _preview.value = null; return }
         val caps = currentCaps() ?: fallbackCaps()
-        viewModelScope.launch(Dispatchers.Default) {
+        previewJob = viewModelScope.launch(Dispatchers.Default) {
             try {
                 val lowCaps = caps.copy(pwgResolutions = emptyList())
                 c.engine.prepare(listOf(target), s, lowCaps).use { job ->
@@ -304,9 +308,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (first == null) { _preview.value = null; return@use }
                     val scale = 600f / maxOf(job.fmt.widthPx, job.fmt.heightPx)
                     val raster = SideRaster(first, job.fmt, { job.docs[it] }, false, s.mirror, job.lut, s.watermarkText, maxSourcePx = 900)
-                    _preview.value = raster.toBitmap(minOf(1f, scale))
+                    val bmp = raster.toBitmap(minOf(1f, scale))
                     raster.close()
+                    ensureActive()
+                    _preview.value = bmp
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 _preview.value = null
                 _previewInfo.value = null

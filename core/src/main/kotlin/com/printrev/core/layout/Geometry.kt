@@ -76,6 +76,10 @@ object PageGeometry {
         percent: Int = 100,
         orientation: Orientation = Orientation.AUTO,
         clip: Rect = area,
+        /** Hand placement on top of [mode]: zoom about the centre, then shift (pixels). */
+        zoom: Double = 1.0,
+        shiftX: Double = 0.0,
+        shiftY: Double = 0.0,
     ): Placement {
         val rotate = shouldRotate(contentWmm, contentHmm, area, orientation)
         val cw = if (rotate) contentHmm else contentWmm
@@ -86,7 +90,7 @@ object PageGeometry {
             ScaleMode.ACTUAL_SIZE -> dpi / 25.4
             ScaleMode.CUSTOM_PERCENT -> dpi / 25.4 * percent / 100.0
         }
-        val dest = Rect.centered(area.centerX, area.centerY, cw * scale, ch * scale)
+        val dest = Rect.centered(area.centerX + shiftX, area.centerY + shiftY, cw * scale * zoom, ch * scale * zoom)
         return Placement(dest, rotate, clip)
     }
 
