@@ -65,13 +65,23 @@ data class PrintSettings(
     val watermarkText: String? = null,
     val pageNumbers: Boolean = false,
     val mirror: Boolean = false,
+    /** Hand placement: extra zoom on top of the scale mode (1.0 = none). */
+    val placeZoom: Double = 1.0,
+    /** Hand placement: shift of the page from the centre of the sheet, in mm (right and down are positive). */
+    val placeOffsetXmm: Double = 0.0,
+    val placeOffsetYmm: Double = 0.0,
 ) {
+    val hasHandPlacement: Boolean get() = placeZoom != 1.0 || placeOffsetXmm != 0.0 || placeOffsetYmm != 0.0
+
     fun normalized(): PrintSettings = copy(
         copies = copies.coerceIn(1, 99),
         customScalePercent = customScalePercent.coerceIn(10, 400),
         borderlessExtensionPercent = borderlessExtensionPercent.coerceIn(0.0, 3.0),
         nUp = if (nUp in setOf(1, 2, 4, 6, 9, 16)) nUp else 1,
         posterColumns = posterColumns.coerceIn(1, 6),
+        placeZoom = placeZoom.coerceIn(0.2, 5.0),
+        placeOffsetXmm = placeOffsetXmm.coerceIn(-300.0, 300.0),
+        placeOffsetYmm = placeOffsetYmm.coerceIn(-300.0, 300.0),
     )
 }
 

@@ -82,4 +82,15 @@ class GeometryTest {
         assertEquals(2, s.size); assertEquals(85.6, s[0].width, 1e-9)
         assertTrue(s[0].bottom < s[1].top)
     }
+
+    @Test fun handPlacementZoomsAboutCentreThenShifts() {
+        val dpi = 300
+        val area = Rect.of(PageGeometry.mmToPx(200.0, dpi), PageGeometry.mmToPx(280.0, dpi))
+        val base = PageGeometry.place(100.0, 100.0, area, dpi, ScaleMode.ACTUAL_SIZE, orientation = Orientation.PORTRAIT)
+        val moved = PageGeometry.place(100.0, 100.0, area, dpi, ScaleMode.ACTUAL_SIZE, orientation = Orientation.PORTRAIT,
+            zoom = 1.5, shiftX = PageGeometry.mmToPx(10.0, dpi), shiftY = -PageGeometry.mmToPx(20.0, dpi))
+        assertEquals(base.dest.width * 1.5, moved.dest.width, 1e-6)
+        assertEquals(base.dest.centerX + PageGeometry.mmToPx(10.0, dpi), moved.dest.centerX, 1e-6)
+        assertEquals(base.dest.centerY - PageGeometry.mmToPx(20.0, dpi), moved.dest.centerY, 1e-6)
+    }
 }

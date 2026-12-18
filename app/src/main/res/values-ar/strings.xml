@@ -460,4 +460,32 @@
     <string name="tpl_note">تُطبع بالحجم الفعلي فتكون المسافات دقيقة. الخطوط رمادية فاتحة لتوفير الحبر.</string>
     <string name="tpl_queue_name">صفحة %1$s × %2$d</string>
     <string name="msg_template_added">أُضيفت الصفحة الجاهزة إلى القائمة</string>
+    <!-- 0.4: print settings scope, folding sections, hand placement -->
+    <string name="print_settings">إعدادات الطباعة</string>
+    <string name="applies_to">تُطبَّق على</string>
+    <string name="scope_all">كل الملفات</string>
+    <string name="scope_this">هذا الملف</string>
+    <string name="scope_pick">اختيار…</string>
+    <string name="scope_all_sub">كل ملف ليس له إعدادات خاصة يستخدم هذه.</string>
+    <string name="scope_this_sub">لهذا الملف فقط. بقية الملفات تبقى كما هي.</string>
+    <string name="scope_pick_sub">علّم الملفات التي تأخذ هذه الإعدادات.</string>
+    <string name="save_for_all">حفظ لكل الملفات</string>
+    <string name="save_for_this">حفظ لهذا الملف</string>
+    <string name="save_for_n">حفظ لـ %1$d ملفات</string>
+    <string name="sec_extras">إضافات</string>
+    <string name="n_per_sheet">%1$d في الورقة</string>
+    <string name="sum_numbers">ترقيم الصفحات</string>
+    <string name="sum_mirror">معكوسة</string>
+    <string name="sum_none">لا إضافات</string>
+    <string name="sum_dx_long">وجهان، الحافة الطويلة</string>
+    <string name="sum_dx_short">وجهان، الحافة القصيرة</string>
+    <string name="place_title">تحريك وتكبير يدوي</string>
+    <string name="place_sub">اسحب الصفحة على الورقة وقرّب بإصبعين</string>
+    <string name="place_hint">اسحب للتحريك، وقرّب بإصبعين، أو استخدم الأزرار بالأسفل.</string>
+    <string name="place_state">%1$d%% · %2$d، %3$d مم</string>
+    <string name="place_moved">محرّكة يدوياً</string>
+    <string name="place_reset">إعادة</string>
+    <string name="place_done">تم</string>
+    <string name="place_zoom_in">تكبير</string>
+    <string name="place_zoom_out">تصغير</string>
 </resources>

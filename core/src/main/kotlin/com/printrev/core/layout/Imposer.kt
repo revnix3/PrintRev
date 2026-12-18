@@ -80,7 +80,8 @@ object Imposer {
         // Borderless needs the paper covered, so FIT becomes FILL there.
         val mode = if (fmt.borderless && s.scaleMode == ScaleMode.FIT) ScaleMode.FILL else s.scaleMode
         return pages.map { p ->
-            SideSpec(listOf(PlacedPage(p.ref, PageGeometry.place(p.widthMm, p.heightMm, area, fmt.dpi, mode, s.customScalePercent, s.orientation, clip))))
+            SideSpec(listOf(PlacedPage(p.ref, PageGeometry.place(p.widthMm, p.heightMm, area, fmt.dpi, mode, s.customScalePercent, s.orientation, clip,
+                zoom = s.placeZoom, shiftX = PageGeometry.mmToPx(s.placeOffsetXmm, fmt.dpi), shiftY = PageGeometry.mmToPx(s.placeOffsetYmm, fmt.dpi)))))
         }
     }
 
