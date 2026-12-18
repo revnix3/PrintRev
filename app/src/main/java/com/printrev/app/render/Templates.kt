@@ -1,0 +1,165 @@
+package com.printrev.app.render
+
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import kotlin.math.ceil
+import kotlin.math.sqrt
+
+/**
+ * Writing and drawing paper the app prints itself: lined, graph, dots, isometric, music, Cornell notes
+ * and a page framed by millimetre rulers. Lines are light grey so they cost little ink.
+ */
+object Templates {
+    const val LINED = "tpl_lined"
+    const val GRAPH = "tpl_graph"
+    const val DOTS = "tpl_dots"
+    const val ISOMETRIC = "tpl_iso"
+    const val RULER_FRAME = "tpl_ruler"
+    const val MUSIC = "tpl_music"
+    const val CORNELL = "tpl_cornell"
+
+    val all = listOf(LINED, GRAPH, DOTS, ISOMETRIC, RULER_FRAME, MUSIC, CORNELL)
+
+    /** Spacing in mm offered for each template (first = default); empty means fixed layout. */
+    fun spacings(kind: String): List<Double> = when (kind) {
+        LINED, CORNELL -> listOf(8.0, 7.0, 6.0, 10.0)
+        GRAPH -> listOf(5.0, 10.0, 2.0)
+        DOTS -> listOf(5.0, 4.0, 10.0)
+        ISOMETRIC -> listOf(5.0, 10.0)
+        MUSIC -> listOf(2.0, 2.5, 1.75)
+        else -> emptyList()
+    }
+
+    fun isTemplate(kind: String) = kind in all
+
+    private const val GREY = 0xFFB8B4AD.toInt()
+    private const val GREY_LIGHT = 0xFFDAD6CF.toInt()
+    private const val RED = 0xFFD9435A.toInt()
+
+    private fun line(color: Int, px: Float, dashed: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color; style = Paint.Style.STROKE; strokeWidth = px
+        if (dashed) pathEffect = DashPathEffect(floatArrayOf(px * 4, px * 4), 0f)
+    }
+
+    /** Draws template [kind] on a page of [wMm] x [hMm] rendered at [w] x [h] pixels. */
+    fun draw(c: Canvas, kind: String, w: Int, h: Int, wMm: Double, hMm: Double, spacingMm: Double, rtl: Boolean) {
+        val k = w / wMm.toFloat() // pixels per mm
+        val hair = maxOf(1f, 0.15f * k)
+        val thin = maxOf(1f, 0.25f * k)
+        val W = wMm.toFloat(); val H = hMm.toFloat(); val sp = spacingMm.toFloat()
+        fun hLine(yMm: Float, x0: Float, x1: Float, p: Paint) = c.drawLine(x0 * k, yMm * k, x1 * k, yMm * k, p)
+        fun vLine(xMm: Float, y0: Float, y1: Float, p: Paint) = c.drawLine(xMm * k, y0 * k, xMm * k, y1 * k, p)
+        when (kind) {
+            LINED -> {
+                val p = line(GREY, thin)
+                var y = 30f
+                while (y <= H - 12f) { hLine(y, 10f, W - 10f, p); y += sp }
+                // Red margin line on the side writing starts from.
+                val mx = if (rtl) W - 28f else 28f
+                vLine(mx, 0f, H, line(RED, thin))
+                hLine(20f, 10f, W - 10f, line(GREY, thin * 1.6f))
+            }
+            CORNELL -> {
+                val p = line(GREY, thin)
+                val cue = if (rtl) W - 62f else 62f
+                val bottom = H - 55f
+                var y = 30f
+                while (y <= bottom) { hLine(y, 10f, W - 10f, p); y += sp }
+                vLine(cue, 22f, bottom, line(GREY, thin * 1.6f))
+                hLine(22f, 10f, W - 10f, line(GREY, thin * 1.6f))
+                hLine(bottom + 3f, 10f, W - 10f, line(GREY, thin * 1.6f))
+            }
+            GRAPH -> {
+                // 5 mm: engineering paper (1 mm light, 5 mm medium, 1 cm bold). 2 mm: fine grid. 10 mm: centimetre squares.
+                val m = 10f
+                val step = when { sp >= 10f -> 5f; sp <= 2f -> sp; else -> 1f }
+                val nx = ((W - 2 * m) / 10f).toInt() * 10; val ny = ((H - 2 * m) / 10f).toInt() * 10
+                val gx = (W - nx) / 2; val gy = (H - ny) / 2
+                val pLight = line(GREY_LIGHT, hair); val pMid = line(GREY, hair); val pMajor = line(GREY, thin * 1.4f)
+                fun pen(mm: Float) = when { isMultiple(mm, 10f) -> pMajor; isMultiple(mm, 5f) && sp < 10f && sp > 2f -> pMid; else -> pLight }
+                var mm = 0f
+                while (mm <= nx + 1e-3f) { vLine(gx + mm, gy, gy + ny, pen(mm)); mm += step }
+                mm = 0f
+                while (mm <= ny + 1e-3f) { hLine(gy + mm, gx, gx + nx, pen(mm)); mm += step }
+            }
+            DOTS -> {
+                val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GREY }
+                val r = maxOf(1f, 0.3f * k)
+                val m = 10f
+                val nx = ((W - 2 * m) / sp).toInt(); val ny = ((H - 2 * m) / sp).toInt()
+                val gx = (W - nx * sp) / 2; val gy = (H - ny * sp) / 2
+                for (i in 0..nx) for (j in 0..ny) c.drawCircle((gx + i * sp) * k, (gy + j * sp) * k, r, dot)
+            }
+            ISOMETRIC -> {
+                val p = line(GREY_LIGHT, hair)
+                val m = 10f
+                c.save(); c.clipRect(m * k, m * k, (W - m) * k, (H - m) * k)
+                val rowH = sp * sqrt(3f) / 2f
+                // Vertical lines every half step keep the triangles equilateral.
+                var x = m; while (x <= W - m) { vLine(x, m, H - m, p); x += rowH }
+                // Two families of 30° lines.
+                val t = (1f / sqrt(3f))
+                val span = W + H
+                var b = -span; while (b <= span) {
+                    c.drawLine(0f, b * k, W * k, (b + W * t) * k, p)
+                    c.drawLine(0f, b * k, W * k, (b - W * t) * k, p)
+                    b += sp
+                }
+                c.restore()
+            }
+            MUSIC -> {
+                val p = line(GREY, thin)
+                val staff = sp * 4f
+                val gap = staff * 1.6f
+                var top = 22f
+                while (top + staff <= H - 12f) {
+                    for (l in 0..4) hLine(top + l * sp, 14f, W - 14f, p)
+                    vLine(14f, top, top + staff, p); vLine(W - 14f, top, top + staff, p)
+                    top += staff + gap
+                }
+            }
+            RULER_FRAME -> rulerFrame(c, k, W, H, thin, hair)
+        }
+    }
+
+    private fun isMultiple(v: Float, step: Float): Boolean {
+        val r = v / step
+        return kotlin.math.abs(r - Math.round(r)) < 1e-3
+    }
+
+    /** A frame 8 mm inside the edges with millimetre ticks and centimetre numbers on all four sides. */
+    private fun rulerFrame(c: Canvas, k: Float, W: Float, H: Float, thin: Float, hair: Float) {
+        val m = 8f
+        val p = line(0xFF6E6A64.toInt(), thin); val ph = line(0xFF6E6A64.toInt(), hair)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6E6A64.toInt(); textSize = 2.6f * k; textAlign = Paint.Align.CENTER }
+        c.drawRect(m * k, m * k, (W - m) * k, (H - m) * k, p)
+        val lenX = (W - 2 * m).toInt(); val lenY = (H - 2 * m).toInt()
+        for (mm in 0..lenX) {
+            val tick = when { mm % 10 == 0 -> 4f; mm % 5 == 0 -> 2.8f; else -> 1.6f }
+            val x = (m + mm) * k
+            val paint = if (mm % 5 == 0) p else ph
+            c.drawLine(x, m * k, x, (m + tick) * k, paint)
+            c.drawLine(x, (H - m) * k, x, (H - m - tick) * k, paint)
+            if (mm % 10 == 0 && mm in 1 until lenX) {
+                c.drawText((mm / 10).toString(), x, (m + 7.2f) * k, text)
+                c.drawText((mm / 10).toString(), x, (H - m - 5f) * k, text)
+            }
+        }
+        for (mm in 0..lenY) {
+            val tick = when { mm % 10 == 0 -> 4f; mm % 5 == 0 -> 2.8f; else -> 1.6f }
+            val y = (m + mm) * k
+            val paint = if (mm % 5 == 0) p else ph
+            c.drawLine(m * k, y, (m + tick) * k, y, paint)
+            c.drawLine((W - m) * k, y, (W - m - tick) * k, y, paint)
+            if (mm % 10 == 0 && mm in 1 until lenY) {
+                c.drawText((mm / 10).toString(), (m + 6.5f) * k, y + 0.9f * k, text)
+                c.drawText((mm / 10).toString(), (W - m - 6.5f) * k, y + 0.9f * k, text)
+            }
+        }
+    }
+
+    /** Pixels needed to keep [mm] lines crisp when previewing at a small size. */
+    fun previewHeight(widthPx: Int, wMm: Double, hMm: Double) = ceil(widthPx * hMm / wMm).toInt()
+
+}

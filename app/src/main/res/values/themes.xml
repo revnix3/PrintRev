@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_bg">#F8F9FF</color>
-    <color name="icon_bg">#1E5AA8</color>
-    <style name="Theme.PrintPro" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Brand: ink, paper and red ink. -->
+    <color name="window_bg">#F7F4EE</color>
+    <color name="icon_bg">#F4F1EA</color>
+    <color name="icon_ink">#111114</color>
+    <color name="brand_red">#C8102E</color>
+    <style name="Theme.PrintRev" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

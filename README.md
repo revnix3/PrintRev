@@ -1,4 +1,4 @@
-# PrintPro
+# PrintRev
 
 Android app (Kotlin, Jetpack Compose, Material 3) for printing to a Canon PIXMA G3410 and other
 IPP Everywhere / Mopria Wi-Fi printers, with borderless printing, colour calibration, a multi-file
@@ -65,7 +65,7 @@ The `scan` module (pure Kotlin, unit-tested against fake scanners) talks to the 
 
 - **eSCL / AirScan** (`/eSCL/ScannerCapabilities`, `ScanJobs`, `NextDocument`) and **WSD / WS-Scan** (WS-Discovery on UDP 3702, then SOAP `CreateScanJob` / `RetrieveImage` with MTOM). The app probes the printer's address and uses whichever answers; Canon PIXMA G models differ, so both are supported.
 - Scanned pages stack up in the Scan tab: reorder, rotate, delete, full-screen preview; camera and gallery photos can be added too (also the fallback when the scanner does not answer).
-- Export: one PDF (JPEG pages stored without recompression, real paper size from the scan resolution), share, or save JPEGs to Pictures/PrintPro.
+- Export: one PDF (JPEG pages stored without recompression, real paper size from the scan resolution), share, or save JPEGs to Pictures/PrintRev.
 - Print and quick copy go through the normal queue. Two-sided printing of scans always uses the manual duplex wizard, because the G3410 cannot turn paper over by itself.
 - "Two-sided original": the app asks for each sheet's front, then its back, so the stack is in print order.
 

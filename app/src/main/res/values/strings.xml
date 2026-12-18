@@ -9,7 +9,7 @@
     <string name="adj_green">Green</string>
     <string name="adj_red">Red</string>
     <string name="adj_saturation">Saturation</string>
-    <string name="app_name" translatable="false">PrintPro</string>
+    <string name="app_name" translatable="false">PrintRev</string>
     <string name="back">Back</string>
     <string name="batch_settings">Settings for all files</string>
     <string name="borderless">Borderless</string>
@@ -226,7 +226,7 @@
     <string name="q_normal">Normal</string>
     <string name="quality">Quality</string>
     <string name="queue_empty">The queue is empty</string>
-    <string name="queue_empty_hint">Add files here, or share them to PrintPro from any app.</string>
+    <string name="queue_empty_hint">Add files here, or share them to PrintRev from any app.</string>
     <string name="queue_paused">Queue paused</string>
     <string name="queue_title">Print queue</string>
     <string name="remove">Remove</string>
@@ -405,7 +405,7 @@
     <string name="msg_err_import">Some images could not be added</string>
     <string name="msg_err_no_camera">No camera app is available</string>
     <string name="msg_pdf_saved">PDF saved</string>
-    <string name="msg_images_saved">Images saved in Pictures/PrintPro</string>
+    <string name="msg_images_saved">Images saved in Pictures/PrintRev</string>
     <string name="msg_err_export">Could not create the file</string>
     <string name="msg_err_gallery_old_android">Saving to the gallery needs Android 10 or newer. Use Share instead.</string>
     <string name="msg_sent_to_printer">Sent to the printer</string>
@@ -420,4 +420,45 @@
     <string name="diag_clear">Clear</string>
     <string name="diag_cleared">Cleared</string>
     <string name="borderless_needs_type">Borderless needs %1$s paper on this printer</string>
+    <!-- 0.3: appearance, completed section, templates -->
+    <string name="set_appearance">Appearance</string>
+    <string name="set_theme_mode">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="set_palette">Colour palette</string>
+    <string name="palette_ink_red">Red ink</string>
+    <string name="palette_crow_blue">Crow blue</string>
+    <string name="palette_moss">Moss</string>
+    <string name="palette_sepia">Sepia</string>
+    <string name="palette_graphite">Graphite</string>
+    <string name="set_dynamic_color">Colours from wallpaper</string>
+    <string name="set_dynamic_color_sub">Use your phone\'s Material You colours instead of the palette</string>
+    <string name="set_pure_black">Pure black in dark mode</string>
+    <string name="set_pure_black_sub">Saves battery on OLED screens</string>
+    <string name="set_corners">Corners</string>
+    <string name="corners_round">Round</string>
+    <string name="corners_soft">Soft</string>
+    <string name="corners_sharp">Sharp</string>
+    <string name="queue_completed">Completed (%1$d)</string>
+    <string name="clear_finished_short">Clear</string>
+    <string name="collapse">Collapse</string>
+    <string name="expand">Expand</string>
+    <string name="tpl_title">Template pages</string>
+    <string name="tpl_sub">Lined, graph, dots, isometric, music, Cornell and a ruler frame</string>
+    <string name="tpl_lined">Lined</string>
+    <string name="tpl_graph">Graph</string>
+    <string name="tpl_dots">Dots</string>
+    <string name="tpl_iso">Isometric</string>
+    <string name="tpl_ruler">Ruler frame</string>
+    <string name="tpl_music">Music staff</string>
+    <string name="tpl_cornell">Cornell notes</string>
+    <string name="tpl_spacing">Spacing</string>
+    <string name="tpl_mm">%1$s mm</string>
+    <string name="tpl_paper">Paper</string>
+    <string name="tpl_pages">Pages</string>
+    <string name="tpl_add">Add to queue</string>
+    <string name="tpl_note">Printed at actual size, so the spacing is exact. Lines are light grey to save ink.</string>
+    <string name="tpl_queue_name">%1$s page × %2$d</string>
+    <string name="msg_template_added">Template added to the queue</string>
 </resources>

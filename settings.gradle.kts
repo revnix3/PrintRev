@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "PrintPro"
+rootProject.name = "PrintRev"
 include(":core", ":ipp", ":scan", ":app")
