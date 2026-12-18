@@ -1,0 +1,4 @@
+- Print settings for all files, one file or a chosen group, in folding sections with summaries
+- Move and resize the page on the sheet by hand
+- Light editor: crop, turn, light and colour, text, drawing
+- Colour calibration chart with live before/after preview

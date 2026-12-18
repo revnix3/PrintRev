@@ -1,0 +1,26 @@
+PrintRev prints and scans over your Wi-Fi using IPP, the same protocol computers use for driverless printing. No account, no ads, nothing leaves your network.
+
+<b>Printing</b>
+<ul>
+<li>Finds printers by itself, or add one by IP address</li>
+<li>A queue for PDFs (password-protected too), photos, text and HTML</li>
+<li>Settings for all files, one file, or a group you choose, under folding sections with short summaries</li>
+<li>Borderless photos, N-up, booklet, poster, photo and passport grids, ID cards</li>
+<li>Move and resize a page on the sheet by hand</li>
+<li>Two-sided printing by hand with a step-by-step guide</li>
+</ul>
+
+<b>Editing and colour</b>
+<ul>
+<li>Light editor: crop, turn, light and colour, text and drawing</li>
+<li>Colour calibration chart with primary and brightness ramps, your own photo and a before/after preview</li>
+<li>Template pages: lined, graph, dots, isometric, music, Cornell, ruler frame</li>
+</ul>
+
+<b>Scanning</b>
+<ul>
+<li>Scan from the printer's glass over eSCL or WSD</li>
+<li>Export PDF or JPEG, or print a copy</li>
+</ul>
+
+Arabic and English, light and dark themes, five palettes and Material You colours.

@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea that would make PrintRev better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: Describe the task, not the button. "I print worksheets for my class every week and ..." is more useful than "add a button".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else
+      description: How you do it today, other apps that do it well, sketches.

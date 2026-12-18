@@ -1,0 +1,1 @@
+Print and scan over Wi-Fi without drivers. Made for the Canon G3410.

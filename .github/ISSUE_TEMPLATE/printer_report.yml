@@ -1,0 +1,42 @@
+name: Printer report
+description: Tell us how PrintRev works with your printer, good or bad
+labels: [printer]
+body:
+  - type: markdown
+    attributes:
+      value: Reports from printers other than the Canon G3410 are the most useful thing you can send right now.
+  - type: input
+    id: model
+    attributes:
+      label: Printer model
+      placeholder: "Epson EcoTank L3250"
+    validations:
+      required: true
+  - type: dropdown
+    id: found
+    attributes:
+      label: Was the printer found by itself?
+      options: ["Yes", "Only after adding the IP address", "No"]
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked
+      options:
+        - label: Printing a PDF
+        - label: Printing a photo
+        - label: Borderless photo
+        - label: Two-sided by hand
+        - label: Scanning
+        - label: Ink levels shown
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything odd, error messages, how the printer showed up in the app.
+  - type: input
+    id: version
+    attributes:
+      label: PrintRev version
+      placeholder: "0.4.0"
