@@ -190,6 +190,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- queue ----------------
 
+    /** Adds one picked file to the queue and hands back its id once it is there (for "Edit a file" in Tools). */
+    fun addForEdit(uri: Uri, open: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val (name, mime) = describe(uri)
+            val kind = Documents.kindFor(mime, name)
+            try {
+                val stored = LocalCopies.copy(app, uri, name)
+                val pages = Documents.open(app, stored, kind, mime).use { it.pageCount }
+                val item = QueueItem(UUID.randomUUID().toString(), stored.toString(), name, mime ?: "", kind, pages, addedAt = System.currentTimeMillis())
+                c.queue.update { it.copy(items = it.items + item) }
+                withContext(Dispatchers.Main) { open(item.id) }
+            } catch (e: DocumentException) {
+                withContext(Dispatchers.Main) { say("err_" + e.key, name) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_cannot_open", name) }
+            }
+        }
+    }
+
+    /** Runs a file tool off the main thread and reports the outcome in the snackbar. */
+    fun runFileTool(work: suspend () -> String, done: () -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val key = try { work() } catch (e: com.printrev.app.files.PdfToolException) { "err_" + e.key }
+                catch (e: OutOfMemoryError) { "err_pdf_too_big" } catch (e: Exception) { "err_pdf_cannot_open" }
+            withContext(Dispatchers.Main) { say(key); done() }
+        }
+    }
+
     /** Adds files from the picker or the share sheet. Shared files are copied so they stay readable. */
     fun addUris(uris: List<Uri>, copy: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Print
@@ -268,7 +270,7 @@ private enum class ToolGroup { DUPLEX, COLOR, PAGES }
 private class ToolAction(val icon: ImageVector, val title: Int, val sub: Int, val highlight: Boolean = false, val run: () -> Unit)
 
 @Composable
-fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}) {
+fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}, openFiles: () -> Unit = {}, openTranslate: () -> Unit = {}) {
     // Square groups; tapping one folds out its own tools right below it. One group is open at a time.
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ToolGroup?>(if (highlightNozzle) ToolGroup.COLOR else null) }
     val actions = mapOf(
@@ -310,9 +312,13 @@ fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, op
             Folded(ToolGroup.DUPLEX); Folded(ToolGroup.COLOR)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GroupTile(ToolGroup.PAGES, Icons.Outlined.GridOn, R.string.toolgrp_pages, R.string.toolgrp_pages_sub, scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.PAGES) }
-                GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.weight(1f), openHistory)
+                GroupTile(null, Icons.Outlined.FolderOpen, R.string.files_title, R.string.files_tile_sub, scheme.tertiaryContainer, scheme.onTertiaryContainer, Modifier.weight(1f), openFiles)
             }
             Folded(ToolGroup.PAGES)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GroupTile(null, Icons.Outlined.Translate, R.string.tr_title, R.string.tr_tile_sub, scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f), openTranslate)
+                GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.weight(1f), openHistory)
+            }
             Note(stringResource(R.string.tool_test_note))
         }
     }

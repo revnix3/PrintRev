@@ -99,6 +99,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.exifinterface)
+    // Apache-2.0 PDF library: merge, split and reorder pages without turning them into pictures, and read their text.
+    implementation(libs.pdfbox.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.compose.bom))

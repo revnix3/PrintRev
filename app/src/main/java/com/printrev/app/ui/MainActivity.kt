@@ -91,6 +91,8 @@ sealed class Page {
     object History : Page()
     object Templates : Page()
     object InkTanks : Page()
+    object Files : Page()
+    object Translate : Page()
     data class Editor(val itemId: String) : Page()
 }
 
@@ -211,6 +213,8 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
             Page.History -> HistoryScreen(vm) { page = null }
             Page.Templates -> TemplatesScreen(vm) { page = null }
             Page.InkTanks -> InkTanksScreen(vm) { page = null }
+            Page.Files -> FilesScreen(vm, onClose = { page = null }, openEditor = { id -> page = Page.Editor(id) })
+            Page.Translate -> TranslateScreen(vm) { page = null }
             is Page.Editor -> EditorScreen(vm, p.itemId) { page = null }
             null -> androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -265,7 +269,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                                     Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { goTo(Tab.PRINTERS) },
                                         autoCamera = autoCamera, onAutoCameraDone = { autoCamera = false })
                                     Tab.PRINTERS -> PrintersScreen(vm, m)
-                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks })
+                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks }, openFiles = { page = Page.Files }, openTranslate = { page = Page.Translate })
                                     Tab.SETTINGS -> SettingsScreen(vm, m)
                                 }
                             }
