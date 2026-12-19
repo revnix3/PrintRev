@@ -48,6 +48,22 @@ class PrintRevApp : Application() {
         super.onCreate()
         com.printrev.app.data.DiagFile.install(this)
         container = AppContainer(this)
+        val fontCache = HashMap<com.printrev.app.render.TextFont, android.graphics.Typeface?>()
+        com.printrev.app.render.EditFonts.resolve = { f ->
+            synchronized(fontCache) {
+                fontCache.getOrPut(f) {
+                    val res = when (f) {
+                        com.printrev.app.render.TextFont.PLEX -> R.font.plex_arabic_regular
+                        com.printrev.app.render.TextFont.NASKH -> R.font.naskh_var
+                        com.printrev.app.render.TextFont.TAJAWAL -> R.font.tajawal_regular
+                        com.printrev.app.render.TextFont.LEMONADA -> R.font.lemonada_var
+                        com.printrev.app.render.TextFont.MARHEY -> R.font.marhey_var
+                        else -> 0
+                    }
+                    if (res == 0) null else runCatching { androidx.core.content.res.ResourcesCompat.getFont(this, res) }.getOrNull()
+                }
+            }
+        }
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL_PRINT, getString(R.string.channel_print), NotificationManager.IMPORTANCE_LOW))

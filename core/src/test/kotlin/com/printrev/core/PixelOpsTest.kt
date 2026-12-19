@@ -58,3 +58,18 @@ class TemplateStyleTest {
         assertEquals(s, com.printrev.core.model.TemplateStyle.fromQuery { map[it] })
     }
 }
+
+class InpaintTest {
+    @Test fun blotOnPaperBecomesPaper() {
+        val w = 40; val h = 30
+        val paper = (0xFF shl 24) or (240 shl 16) or (236 shl 8) or 228
+        val px = IntArray(w * h) { paper }
+        val mask = BooleanArray(w * h)
+        for (y in 10..19) for (x in 12..27) { px[y * w + x] = 0xFF101010.toInt(); mask[y * w + x] = true }
+        com.printrev.core.image.Inpaint.fill(px, w, h, mask)
+        for (i in px.indices) {
+            assertTrue(kotlin.math.abs(((px[i] shr 16) and 255) - 240) <= 2)
+            assertTrue(kotlin.math.abs((px[i] and 255) - 228) <= 2)
+        }
+    }
+}

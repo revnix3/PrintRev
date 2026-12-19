@@ -528,7 +528,7 @@
     <string name="ed_pre_soft">ناعم</string>
     <string name="ed_text_add">إضافة نص</string>
     <string name="ed_text_size">الحجم</string>
-    <string name="ed_text_hint">اضغط على الصورة لنقل النص المحدد إلى هناك.</string>
+    <string name="ed_text_hint">اضغط على نص لتختاره. اسحبه لتحريكه، وبإصبعين كبّره أو صغّره ودوّره.</string>
     <string name="ed_pen_width">سمك القلم</string>
     <string name="ed_draw_hint">ارسم بإصبعك، أو اختر شكلاً واسحب من زاوية إلى زاوية.</string>
     <string name="ed_discard_title">الخروج دون حفظ؟</string>
@@ -672,4 +672,10 @@
     <string name="tpl_logo">شعار</string>
     <string name="tpl_signature">توقيع</string>
     <string name="tpl_extras_note">كل نوع صفحة يتذكر مظهره. الشعار أو التوقيع بخلفية بيضاء أو شفافة يُطبع أنظف.</string>
+    <string name="ed_text_rotate">تدوير</string>
+    <string name="ed_mark_pencil">رصاص</string>
+    <string name="ed_mark_calligraphy">خط عربي</string>
+    <string name="ed_mark_spray">بخاخ</string>
+    <string name="ed_mark_erase">حذف عنصر</string>
+    <string name="ed_erase_hint">لوّن فوق البقعة أو الختم أو الكلمة، فتُملأ من الورق المحيط بها.</string>
 </resources>

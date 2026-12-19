@@ -530,7 +530,7 @@
     <string name="ed_pre_soft">Soft</string>
     <string name="ed_text_add">Add text</string>
     <string name="ed_text_size">Size</string>
-    <string name="ed_text_hint">Tap the picture to move the selected text there.</string>
+    <string name="ed_text_hint">Tap a text to pick it. Drag to move it; use two fingers to resize and turn it.</string>
     <string name="ed_pen_width">Pen width</string>
     <string name="ed_draw_hint">Draw with your finger, or pick a shape and drag from corner to corner.</string>
     <string name="ed_discard_title">Leave without saving?</string>
@@ -674,4 +674,10 @@
     <string name="tpl_logo">Logo</string>
     <string name="tpl_signature">Signature</string>
     <string name="tpl_extras_note">Each kind of page remembers its own look. A logo or signature on a white or see-through background prints cleanest.</string>
+    <string name="ed_text_rotate">Turn</string>
+    <string name="ed_mark_pencil">Pencil</string>
+    <string name="ed_mark_calligraphy">Calligraphy</string>
+    <string name="ed_mark_spray">Spray</string>
+    <string name="ed_mark_erase">Remove object</string>
+    <string name="ed_erase_hint">Paint over a stain, a stamp or a word. It is filled from the paper around it.</string>
 </resources>

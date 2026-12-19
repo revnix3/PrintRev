@@ -18,17 +18,24 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** What a [Stroke] draws. Shapes keep only their first and last point. */
-enum class MarkKind { PEN, MARKER, LINE, ARROW, RECT, OVAL }
+enum class MarkKind { PEN, PENCIL, CALLIGRAPHY, MARKER, SPRAY, LINE, ARROW, RECT, OVAL, ERASE }
 
 /** A drawn mark. Points are 0..1 of the edited (cropped) picture; width is a share of its width. */
 data class Stroke(val points: List<Pair<Float, Float>>, val color: Int, val width: Float, val kind: MarkKind = MarkKind.PEN)
 
-enum class TextFont { SANS, SERIF, MONO }
+enum class TextFont { SANS, SERIF, MONO, PLEX, NASKH, TAJAWAL, LEMONADA, MARHEY }
+
+/** The app's bundled fonts for text on pictures; set once by the application. */
+object EditFonts {
+    @Volatile var resolve: (TextFont) -> Typeface? = { null }
+}
 
 /** A line of text placed at (x, y) in 0..1 of the edited picture; size is a share of its width. */
 data class TextMark(
     val text: String, val x: Float, val y: Float, val size: Float, val color: Int, val bold: Boolean = true,
     val font: TextFont = TextFont.SANS, val box: Boolean = false,
+    /** Degrees, clockwise. */
+    val rotation: Float = 0f,
 )
 
 /**
@@ -54,12 +61,14 @@ data class EditState(
     /** The scanner's paper filters, run before everything else in colour. */
     val filter: DocFilter = DocFilter.ORIGINAL,
     val strokes: List<Stroke> = emptyList(),
+    /** Areas painted with the object eraser; filled from their surroundings before colour work. */
+    val heals: List<Stroke> = emptyList(),
     val texts: List<TextMark> = emptyList(),
 ) {
     val hasCrop get() = cropL > 0.001f || cropT > 0.001f || cropR < 0.999f || cropB < 0.999f
     val hasColor get() = brightness != 0f || contrast != 0f || saturation != 0f || warmth != 0f
     /** Steps that need the pixels themselves, not just a colour matrix. */
-    val hasDetail get() = shadows != 0f || highlights != 0f || sharpen != 0f || vignette != 0f || filter != DocFilter.ORIGINAL
+    val hasDetail get() = heals.isNotEmpty() || shadows != 0f || highlights != 0f || sharpen != 0f || vignette != 0f || filter != DocFilter.ORIGINAL
     val isEmpty get() = rotation == 0 && !flipH && straighten == 0f && !hasCrop && !hasColor && !hasDetail && strokes.isEmpty() && texts.isEmpty()
 
     /** Android/Compose colour matrix (20 floats, row-major, offsets in 0..255). */
@@ -92,6 +101,20 @@ object EditPipeline {
         Canvas(out).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(turned, m, Paint(Paint.FILTER_BITMAP_FLAG)) }
         if (turned !== src) turned.recycle()
         return out
+    }
+
+    /** Returns a copy of [src] with the [heals] areas filled from around them. */
+    fun heal(src: Bitmap, heals: List<Stroke>): Bitmap {
+        val w = src.width; val h = src.height
+        val maskBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val mc = Canvas(maskBmp)
+        for (s in heals) drawStroke(mc, w, h, s.copy(color = android.graphics.Color.BLACK, kind = MarkKind.PEN, width = s.width * 1.15f))
+        val mp = IntArray(w * h).also { maskBmp.getPixels(it, 0, w, 0, 0, w, h) }
+        maskBmp.recycle()
+        val mask = BooleanArray(w * h) { (mp[it] ushr 24) > 40 }
+        val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+        com.printrev.core.image.Inpaint.fill(px, w, h, mask)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { it.setPixels(px, 0, w, 0, 0, w, h) }
     }
 
     /** Paper filter first, then shadows and highlights, sharpening and the vignette, in strips. [bmp] must be mutable. */
@@ -135,7 +158,8 @@ object EditPipeline {
     /** Full result: orient, crop, colour, then drawings and text. Always returns a new mutable bitmap. */
     fun render(src: Bitmap, e: EditState): Bitmap {
         val o = orient(src, e)
-        val c = crop(o, e)
+        val c0 = crop(o, e)
+        val c = if (e.heals.isEmpty()) c0 else heal(c0, e.heals).also { if (c0 !== o && c0 !== src) c0.recycle() }
         val out = Bitmap.createBitmap(c.width, c.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(android.graphics.Color.WHITE)
@@ -154,26 +178,72 @@ object EditPipeline {
         for (t in e.texts) drawText(canvas, w, h, t)
     }
 
+    /** A smooth path through the points: curves through the midpoints instead of corners. */
+    private fun smoothPath(pts: List<Pair<Float, Float>>, w: Int, h: Int): Path {
+        val path = Path()
+        if (pts.isEmpty()) return path
+        path.moveTo(pts[0].first * w, pts[0].second * h)
+        if (pts.size == 1) { path.lineTo(pts[0].first * w + 0.1f, pts[0].second * h); return path }
+        for (i in 1 until pts.size - 1) {
+            val (x, y) = pts[i]; val (nx, ny) = pts[i + 1]
+            path.quadTo(x * w, y * h, (x + nx) / 2f * w, (y + ny) / 2f * h)
+        }
+        path.lineTo(pts.last().first * w, pts.last().second * h)
+        return path
+    }
+
     fun drawStroke(canvas: Canvas, w: Int, h: Int, s: Stroke) {
         if (s.points.isEmpty()) return
+        val width = max(1f, s.width * w)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = s.color; style = Paint.Style.STROKE; strokeWidth = max(1f, s.width * w)
+            color = s.color; style = Paint.Style.STROKE; strokeWidth = width
             strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         val (x0, y0) = s.points.first().let { it.first * w to it.second * h }
         val (x1, y1) = s.points.last().let { it.first * w to it.second * h }
         when (s.kind) {
-            MarkKind.PEN, MarkKind.MARKER -> {
-                if (s.kind == MarkKind.MARKER) {
-                    // A highlighter: flat ends, wide, and always see-through so the print under it shows.
-                    paint.strokeCap = Paint.Cap.BUTT
-                    paint.strokeWidth = max(2f, s.width * w * 2.6f)
-                    paint.alpha = min(paint.alpha, 110)
-                }
+            MarkKind.PEN -> canvas.drawPath(smoothPath(s.points, w, h), paint)
+            MarkKind.ERASE -> {
+                // Shown while painting; the real work happens in heal().
+                paint.color = 0x66E53935; canvas.drawPath(smoothPath(s.points, w, h), paint)
+            }
+            MarkKind.PENCIL -> {
+                // Thin, a little uneven and slightly see-through, like graphite.
+                paint.strokeWidth = max(1f, width * 0.55f)
+                paint.alpha = (paint.alpha * 0.8f).toInt()
+                paint.pathEffect = android.graphics.DiscretePathEffect(max(2f, width * 0.9f), width * 0.12f)
+                canvas.drawPath(smoothPath(s.points, w, h), paint)
+            }
+            MarkKind.MARKER -> {
+                // A highlighter: flat ends, wide, and always see-through so the print under it shows.
+                paint.strokeCap = Paint.Cap.BUTT
+                paint.strokeWidth = max(2f, width * 2.6f)
+                paint.alpha = min(paint.alpha, 110)
+                canvas.drawPath(smoothPath(s.points, w, h), paint)
+            }
+            MarkKind.CALLIGRAPHY -> {
+                // A flat nib held at 45 degrees: thick on one diagonal, hairline on the other.
+                val nx = width * 0.9f * 0.7071f; val ny = -width * 0.9f * 0.7071f
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.color; style = Paint.Style.FILL }
+                val pts = s.points.map { it.first * w to it.second * h }
+                if (pts.size == 1) canvas.drawLine(pts[0].first - nx, pts[0].second - ny, pts[0].first + nx, pts[0].second + ny, paint.apply { strokeWidth = 1.5f })
                 val path = Path()
-                s.points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * w, y * h) else path.lineTo(x * w, y * h) }
-                if (s.points.size == 1) path.lineTo(x0 + 0.1f, y0)
-                canvas.drawPath(path, paint)
+                for (i in 1 until pts.size) {
+                    val (ax, ay) = pts[i - 1]; val (bx, by) = pts[i]
+                    path.moveTo(ax - nx, ay - ny); path.lineTo(ax + nx, ay + ny); path.lineTo(bx + nx, by + ny); path.lineTo(bx - nx, by - ny); path.close()
+                }
+                canvas.drawPath(path, fill)
+            }
+            MarkKind.SPRAY -> {
+                // Paint mist: dots scattered around the line, the same every time for the same stroke.
+                val rnd = java.util.Random(s.points.hashCode().toLong())
+                val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.color; alpha = (alpha * 0.7f).toInt() }
+                val radius = width * 2.2f
+                val dotR = max(0.6f, width * 0.08f)
+                for ((x, y) in s.points) repeat(14) {
+                    val a = rnd.nextDouble() * Math.PI * 2; val d = radius * kotlin.math.sqrt(rnd.nextDouble()).toFloat()
+                    canvas.drawCircle(x * w + d * kotlin.math.cos(a).toFloat(), y * h + d * kotlin.math.sin(a).toFloat(), dotR, dot)
+                }
             }
             MarkKind.LINE -> canvas.drawLine(x0, y0, x1, y1, paint)
             MarkKind.ARROW -> {
@@ -197,11 +267,16 @@ object EditPipeline {
     }
 
     fun drawText(canvas: Canvas, w: Int, h: Int, t: TextMark) {
-        val base = when (t.font) { TextFont.SANS -> Typeface.SANS_SERIF; TextFont.SERIF -> Typeface.SERIF; TextFont.MONO -> Typeface.MONOSPACE }
+        val base = when (t.font) {
+            TextFont.SANS -> Typeface.SANS_SERIF; TextFont.SERIF -> Typeface.SERIF; TextFont.MONO -> Typeface.MONOSPACE
+            else -> EditFonts.resolve(t.font) ?: Typeface.SANS_SERIF
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = t.color; textSize = max(4f, t.size * w); textAlign = Paint.Align.CENTER
             typeface = Typeface.create(base, if (t.bold) Typeface.BOLD else Typeface.NORMAL)
         }
+        canvas.save()
+        canvas.rotate(t.rotation, t.x * w, t.y * h)
         val lines = t.text.split('\n')
         val lineH = paint.fontSpacing
         val top = t.y * h - lineH * (lines.size - 1) / 2f
@@ -215,5 +290,6 @@ object EditPipeline {
             canvas.drawRoundRect(r, pad, pad, bg)
         }
         lines.forEachIndexed { i, line -> canvas.drawText(line, t.x * w, top + i * lineH - (paint.ascent() + paint.descent()) / 2f, paint) }
+        canvas.restore()
     }
 }
