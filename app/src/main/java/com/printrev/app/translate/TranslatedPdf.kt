@@ -33,17 +33,31 @@ object TranslatedPdf {
     private const val INK = 0xFF16171C.toInt()
     private const val RED_INK = 0xFFC8102E.toInt()
 
+    /** Where pages go: a PDF file, or pictures for a preview. Sizes are A4 in points. */
+    interface Sink { fun start(n: Int, w: Int, h: Int): Canvas; fun end() }
+
     fun write(blocks: List<Block>, translations: List<String?>, mode: TrMode, mark: TrMark, from: String, to: String, out: OutputStream) {
         val doc = PdfDocument()
+        var cur: PdfDocument.Page? = null
+        draw(blocks, translations, mode, mark, from, to, object : Sink {
+            override fun start(n: Int, w: Int, h: Int): Canvas = doc.startPage(PdfDocument.PageInfo.Builder(w, h, n).create()).also { cur = it }.canvas
+            override fun end() { cur?.let { doc.finishPage(it) }; cur = null }
+        })
+        doc.writeTo(out)
+        doc.close()
+    }
+
+    fun draw(blocks: List<Block>, translations: List<String?>, mode: TrMode, mark: TrMark, from: String, to: String, sink: Sink) {
+        class P(val canvas: Canvas)
         var pageNo = 0
-        var page: PdfDocument.Page? = null
+        var page: P? = null
         var y = 0f
         val width = (W - 2 * M).toInt()
 
-        fun finish() { page?.let { footer(it.canvas, pageNo, from, to); doc.finishPage(it) }; page = null }
+        fun finish() { page?.let { footer(it.canvas, pageNo, from, to); sink.end() }; page = null }
         fun newPage() {
             finish(); pageNo++
-            page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+            page = P(sink.start(pageNo, W, H))
             y = M
         }
         fun need(h: Float) { if (page == null || y + h > H - M - 18) newPage() }
@@ -86,8 +100,6 @@ object TranslatedPdf {
         }
         if (page == null) newPage()
         finish()
-        doc.writeTo(out)
-        doc.close()
     }
 
     private fun isRtl(lang: String) = lang == "ar" || lang == "fa" || lang == "he" || lang == "ur"

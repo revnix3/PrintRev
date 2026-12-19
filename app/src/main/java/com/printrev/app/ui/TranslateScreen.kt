@@ -294,7 +294,7 @@ private fun LanguageStore(tv: TranslateViewModel, onClose: () -> Unit) {
 @Composable
 private fun packTitle(p: Pack): String =
     if (p.ocr) stringResource(R.string.tr_reader_for, if (p.id == "ocr-ar") langName("ar") else stringResource(R.string.tr_latin))
-    else "${langName(p.from)} → ${langName(p.to)}"
+    else "${langName(p.from)} ${if (LocalLayoutDirection.current == LayoutDirection.Rtl) "←" else "→"} ${langName(p.to)}"
 
 @Composable
 private fun PackRow(tv: TranslateViewModel, p: Pack, compact: Boolean = false) {

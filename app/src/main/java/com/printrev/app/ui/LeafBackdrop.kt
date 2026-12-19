@@ -80,7 +80,8 @@ private fun featherPath(): Path {
     for (i in 2..54) {
         val t = i / 62f                      // vane covers the tip side of the shaft
         val base = shaft(t)
-        val profile = sin((t / 0.87f).coerceAtMost(1f) * PI.toFloat()).pow(0.7f)
+        // sin(π) comes out a hair below zero, and a negative number to the power 0.7 is NaN, which blanks the whole path.
+        val profile = sin((t / 0.87f).coerceAtMost(1f) * PI.toFloat()).coerceAtLeast(0f).pow(0.7f)
         val rightLen = 0.30f * profile; val leftLen = 0.14f * profile
         // Barbs sweep toward the tip.
         if (i !in gapsRight) { p.moveTo(base.x, base.y); p.lineTo(base.x + rightLen, base.y - rightLen * 0.75f) }
@@ -153,7 +154,7 @@ fun LeafBackdrop(modifier: Modifier = Modifier, motif: Motif = Motif.LEAVES) {
     val dandelion = remember { dandelionPath() }
     val seed = remember { seedPath() }
     // Light pages need a touch more opacity than dark ones to read as the same faint watermark.
-    val alpha = if (dark) 0.14f else 0.11f
+    val alpha = if (dark) 0.2f else 0.11f
     val accent = scheme.primary
     Canvas(modifier) {
         for (s in Spots) {
