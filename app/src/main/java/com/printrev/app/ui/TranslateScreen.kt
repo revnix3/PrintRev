@@ -214,7 +214,10 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
             if (tv.blocks.size > 40) Note(stringResource(R.string.tr_more, tv.blocks.size - 40))
         } else if (!hasSource) {
             Spacer(Modifier.height(12.dp))
-            Note(stringResource(R.string.tr_intro))
+            Row(verticalAlignment = Alignment.Top) {
+                Quill(Modifier.padding(top = 6.dp, start = 4.dp).size(18.dp))
+                Note(stringResource(R.string.tr_intro), Modifier.weight(1f))
+            }
         }
     }
 }

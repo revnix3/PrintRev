@@ -26,8 +26,8 @@ android {
         applicationId = "com.printrev.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -81,7 +81,19 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        resources { excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module") }
+        // bouncycastle (inside pdfbox) carries post-quantum key tables PrintRev never uses.
+        resources { excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module", "org/bouncycastle/pqc/**") }
+        // The translator's native library is large; stored compressed, the download is about a third.
+        jniLibs { useLegacyPackaging = true; excludes += "lib/x86/**" }
+    }
+    // One APK per processor type keeps the download small (most phones: arm64-v8a), plus one that runs anywhere.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
     }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
     lint { abortOnError = false; checkReleaseBuilds = false }
@@ -117,4 +129,4 @@ dependencies {
 
 // Sync the printer database and run pure-Kotlin unit tests every time the app is built.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(syncPrinterDb) }
-tasks.named("preBuild") { dependsOn(syncPrinterDb, ":core:test", ":ipp:test", ":scan:test") }
+tasks.named("preBuild") { dependsOn(syncPrinterDb, ":core:test", ":ipp:test", ":scan:test", ":translate:test") }

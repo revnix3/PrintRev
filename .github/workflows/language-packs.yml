@@ -1,0 +1,34 @@
+name: Language packs
+
+# Run by hand (Actions → Language packs → Run workflow). Builds the offline translation and
+# text-reader packs from Hugging Face and puts them on the "models-1" release, where the app downloads them.
+on:
+  workflow_dispatch:
+    inputs:
+      packs:
+        description: "Pack ids separated by spaces (empty = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: Build packs
+        run: python3 tools/build_language_packs.py out ${{ github.event.inputs.packs }}
+      - name: Upload to the models-1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view models-1 >/dev/null 2>&1 || gh release create models-1 --latest=false \
+            --title "Language packs" \
+            --notes "Offline translation and text-reader packs for PrintRev. The app downloads these by itself: Tools → Translate → Language store. OPUS-MT models (CC-BY-4.0, University of Helsinki) and PaddleOCR readers (Apache-2.0)."
+          gh release upload models-1 out/*.zip out/packs.json --clobber

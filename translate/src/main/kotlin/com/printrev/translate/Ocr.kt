@@ -102,6 +102,24 @@ object LineFinder {
         return out.flatMap { splitWide(g, ink, it) }
     }
 
+    /** Words in a line: pieces split by gaps wider than about a fifth of the line height. */
+    fun words(g: Gray, b: Box): List<Box> {
+        val t = otsu(g)
+        val need = maxOf(3, b.h / 5)
+        val out = ArrayList<Box>()
+        var start = -1; var white = 0
+        for (x in b.left..b.right) {
+            var has = false
+            if (x < b.right) for (y in b.top until b.bottom) if ((g[x, y]) <= t) { has = true; break }
+            if (has) { if (start < 0) start = x; white = 0 }
+            else if (start >= 0) {
+                white++
+                if (white >= need || x == b.right) { out.add(Box(maxOf(b.left, start - 2), b.top, minOf(b.right, x - white + 3), b.bottom)); start = -1; white = 0 }
+            }
+        }
+        return out
+    }
+
     private fun splitWide(g: Gray, ink: BooleanArray, b: Box): List<Box> {
         val gapNeed = b.h * 3
         val out = ArrayList<Box>()
@@ -164,6 +182,40 @@ class LineReader(dir: File, threads: Int = 2, val rtl: Boolean) : AutoCloseable 
     private val dict: List<String> = File(dir, "dict.txt").readLines(Charsets.UTF_8).map { it.trimEnd('\r') } + " "
     private val inputName = session.inputNames.first()
     private val height = 48
+
+    /**
+     * The Arabic reader skips Western digits, so a line where the Latin reader sees digits is read again
+     * word by word, and the words the Arabic reader leaves empty take the Latin reading.
+     */
+    fun readMixed(g: Gray, b: Box, latin: LineReader?): String {
+        val line = read(g, b)
+        if (!rtl || latin == null) return line
+        val lat = latin.read(g, b)
+        if (lat.count { it.isDigit() } <= line.count { it.isDigit() }) return line
+        val words = LineFinder.words(g, b).sortedByDescending { it.left }   // right to left = reading order
+        if (words.size < 2) return line
+        val numbers = words.map { w ->
+            val la = latin.read(g, w)
+            val digits = la.count { it.isDigit() }
+            if (digits > 0 && digits >= la.length / 2) la else null
+        }
+        // Read each run of words between numbers as its own short line: whole runs read better than single words.
+        val joined = ArrayList<String>()
+        var i = 0
+        while (i < words.size) {
+            val n = numbers[i]
+            if (n != null) {
+                joined += Regex("^([.,:;،]+)(\\d.*)$").find(n)?.let { it.groupValues[2] + it.groupValues[1] } ?: n
+                i++; continue
+            }
+            var j = i
+            while (j < words.size && numbers[j] == null) j++
+            val run = words.subList(i, j)
+            joined += read(g, Box(run.minOf { it.left }, b.top, run.maxOf { it.right }, b.bottom))
+            i = j
+        }
+        return joined.joinToString(" ").replace(Regex(" +"), " ").trim()
+    }
 
     fun read(g: Gray, b: Box): String {
         if (b.w < 2 || b.h < 2) return ""

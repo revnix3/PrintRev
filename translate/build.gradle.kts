@@ -13,4 +13,4 @@ dependencies {
     testImplementation(libs.junit)
 }
 // Tests that need downloaded models look for them in -Dprintrev.models=/path; without it they are skipped.
-tasks.test { systemProperty("printrev.models", System.getProperty("printrev.models") ?: "") }
+tasks.test { systemProperty("printrev.models", System.getProperty("printrev.models") ?: ""); systemProperty("ocr.debug", System.getProperty("ocr.debug") ?: "") }

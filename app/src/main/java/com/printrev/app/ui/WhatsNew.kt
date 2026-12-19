@@ -43,7 +43,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items.forEach { line ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Spacer(Modifier.padding(top = 8.dp).size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                        Quill(Modifier.padding(top = 3.dp).size(14.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(line, style = MaterialTheme.typography.bodyMedium)
                     }

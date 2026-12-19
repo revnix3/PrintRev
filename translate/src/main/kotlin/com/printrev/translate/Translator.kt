@@ -20,17 +20,17 @@ object Catalog {
     const val BASE = "https://github.com/revnix3/PrintRev/releases/download/$RELEASE/"
 
     val packs = listOf(
-        Pack("en-ar", "en", "ar", 0, prefix = "", basic = true),
-        Pack("ar-en", "ar", "en", 0, basic = true),
-        Pack("ocr-ar", "ar", "ar", 0, ocr = true, basic = true),
-        Pack("ocr-latin", "en", "en", 0, ocr = true, basic = true),
-        Pack("en-fr", "en", "fr", 0), Pack("fr-en", "fr", "en", 0),
-        Pack("en-de", "en", "de", 0), Pack("de-en", "de", "en", 0),
-        Pack("en-es", "en", "es", 0), Pack("es-en", "es", "en", 0),
-        Pack("en-it", "en", "it", 0), Pack("it-en", "it", "en", 0),
-        Pack("en-ru", "en", "ru", 0), Pack("ru-en", "ru", "en", 0),
-        Pack("en-zh", "en", "zh", 0), Pack("zh-en", "zh", "en", 0),
-        Pack("tr-en", "tr", "en", 0),
+        Pack("en-ar", "en", "ar", 115, prefix = ">>ara<<", basic = true),
+        Pack("ar-en", "ar", "en", 115, basic = true),
+        Pack("ocr-ar", "ar", "ar", 8, ocr = true, basic = true),
+        Pack("ocr-latin", "en", "en", 8, ocr = true, basic = true),
+        Pack("en-fr", "en", "fr", 111), Pack("fr-en", "fr", "en", 111),
+        Pack("en-de", "en", "de", 110), Pack("de-en", "de", "en", 110),
+        Pack("en-es", "en", "es", 117), Pack("es-en", "es", "en", 117),
+        Pack("en-it", "en", "it", 133), Pack("it-en", "it", "en", 133),
+        Pack("en-ru", "en", "ru", 115), Pack("ru-en", "ru", "en", 115),
+        Pack("en-zh", "en", "zh", 117, prefix = ">>cmn_Hans<<"), Pack("zh-en", "zh", "en", 117),
+        Pack("tr-en", "tr", "en", 114),
     )
 
     fun url(p: Pack) = BASE + p.id + ".zip"
@@ -76,7 +76,20 @@ class Translator(private val root: File, private val threads: Int = 2) : AutoClo
             val key = p.id + "\u0000" + text
             text = synchronized(memo) { memo[key] } ?: model(p).translate(text, cancelled).also { synchronized(memo) { memo[key] = it } }
         }
-        return text
+        return keepEndMark(s, text, to)
+    }
+
+    /** The models sometimes drop the full stop or question mark; put the source's one back. */
+    private fun keepEndMark(src: String, out: String, to: String): String {
+        val end = src.trimEnd().lastOrNull() ?: return out
+        val o = out.trimEnd()
+        if (o.isEmpty() || o.last() in ".!?؟。:;؛") return out
+        return when (end) {
+            '.', '。', '۔' -> "$o."
+            '!' -> "$o!"
+            '?', '؟' -> o + if (to == "ar" || to == "fa") "؟" else "?"
+            else -> out
+        }
     }
 
     /** One paragraph: split into sentences, translate each, join them again. */

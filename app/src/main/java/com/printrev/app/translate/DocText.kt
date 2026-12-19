@@ -111,12 +111,16 @@ class DocText(private val ctx: Context, private val store: PackStore) {
             }
         }
         val pack = if (useArabic) ar else lat
-        return LineReader(store.dir(pack), 2, rtl = useArabic).use { r ->
-            boxes.mapNotNull { b ->
-                val t = r.read(gray, b)
-                if (t.isBlank()) null else TextLine(t, page, b.left * unit, b.top * unit, b.right * unit, b.bottom * unit)
+        // With Arabic text the Latin reader also helps: it picks up the digits the Arabic reader skips.
+        val latin = if (useArabic && haveLat) LineReader(store.dir(lat), 2, rtl = false) else null
+        return try {
+            LineReader(store.dir(pack), 2, rtl = useArabic).use { r ->
+                boxes.mapNotNull { b ->
+                    val t = r.readMixed(gray, b, latin)
+                    if (t.isBlank()) null else TextLine(t, page, b.left * unit, b.top * unit, b.right * unit, b.bottom * unit)
+                }
             }
-        }
+        } finally { latin?.close() }
     }
 
     private fun toGray(bmp: Bitmap): Gray {

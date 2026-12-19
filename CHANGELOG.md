@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+### Added
+- Offline translation (Tools > Translate) for PDFs, scanned pages, photos and typed text. A text
+  detector reads PDF text directly and reads pictures with an offline text reader (Arabic and Latin
+  letters, digits included). OPUS-MT models translate whole sentences on the phone through ONNX
+  Runtime; other pairs go through English. The result prints in place of the original or under each
+  paragraph on a yellow, red or blue highlight. Equations, formulas and number lines are kept.
+- Language store: Arabic and English basics and ten more languages, downloaded from the project's
+  own GitHub release (built by the "Language packs" workflow), and removable again.
+- File tools: open the editor from Tools, merge PDFs and photos, split a PDF by ranges or into single
+  pages, and reorder, turn or drop pages. PDF pages are copied, not turned into pictures.
+- Editor: pinch to resize and turn text, a rotate slider, five more text fonts, pencil, calligraphy
+  and spray brushes, smoother strokes, and an object eraser that fills from the surroundings.
+
+### Changed
+- One APK per processor type (arm64-v8a, armeabi-v7a, x86_64) next to the universal one: the
+  translator's native library is large.
+
+### Fixed
+- Dark and grey themes: text on see-through cards (printer names, icons) took black and was
+  almost invisible. The crow feather backdrop now shows by default and is easier to see.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added

@@ -355,3 +355,24 @@ fun qualityLabel(q: com.printrev.core.model.PrintQuality): String = LocalContext
         com.printrev.core.model.PrintQuality.HIGH -> R.string.q_high
     },
 )
+
+/**
+ * The app's small quill mark: a crow feather whose tip ends in a drop of red ink. Used as a bullet
+ * and as a quiet signature on a few pages, in the palette's colour with the ink drop always red.
+ */
+@Composable
+fun Quill(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val vane = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.18f, h * 0.86f)
+            cubicTo(w * 0.22f, h * 0.45f, w * 0.55f, h * 0.12f, w * 0.95f, h * 0.04f)
+            cubicTo(w * 0.86f, h * 0.42f, w * 0.56f, h * 0.74f, w * 0.18f, h * 0.86f)
+            close()
+        }
+        drawPath(vane, tint)
+        drawLine(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(w * 0.2f, h * 0.84f),
+            androidx.compose.ui.geometry.Offset(w * 0.86f, h * 0.14f), strokeWidth = w * 0.05f)
+        drawCircle(androidx.compose.ui.graphics.Color(0xFFC8102E), radius = w * 0.11f, center = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.9f))
+    }
+}

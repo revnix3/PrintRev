@@ -163,7 +163,7 @@ internal class ProtoReader(private val b: ByteArray, private var pos: Int, priva
         when (wire) {
             0 -> varint()
             1 -> pos += 8
-            2 -> pos += bytesLen()
+            2 -> { val n = bytesLen(); pos += n }
             5 -> pos += 4
             else -> error("bad wire type $wire")
         }

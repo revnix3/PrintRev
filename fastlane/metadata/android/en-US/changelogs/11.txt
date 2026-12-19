@@ -1,0 +1,5 @@
+• Offline translation of PDFs, scans, photos and text, in place or under each paragraph
+• Language store: Arabic, English and ten more languages
+• File tools: merge, split, reorder and turn PDF pages; editor from Tools
+• Editor: pinch-resize and turn text, more fonts and brushes, object eraser
+• Dark themes: readable printer cards, visible feather backdrop
