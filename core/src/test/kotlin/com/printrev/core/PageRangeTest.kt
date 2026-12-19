@@ -20,4 +20,13 @@ class PageRangeTest {
         assertEquals(listOf(5, 3, 1), PageRange.select("", 6, PageSubset.EVEN, true))
         assertEquals(listOf(2, 4), PageRange.select("2-5", 6, PageSubset.ODD, false))
     }
+    @Test fun formatRuns() {
+        assertEquals("1-3,7,9-10", PageRange.format(listOf(0, 1, 2, 6, 8, 9), 12))
+        assertEquals("", PageRange.format(listOf(0, 1, 2), 3))
+        assertEquals("2", PageRange.format(listOf(1, 1), 3))
+    }
+    @Test fun formatRoundTrip() {
+        val pages = listOf(0, 3, 4, 5, 9)
+        assertEquals(pages, PageRange.parse(PageRange.format(pages, 10), 10))
+    }
 }

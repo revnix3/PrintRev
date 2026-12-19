@@ -8,12 +8,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,7 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -53,7 +57,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -84,21 +87,34 @@ import com.printrev.core.model.QueueItem
 import com.printrev.core.model.SourceKind
 
 @Composable
-fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) -> Unit, openDuplex: () -> Unit, openScan: () -> Unit, openEditor: (String) -> Unit = {}) {
+fun QueueScreen(
+    vm: AppViewModel,
+    modifier: Modifier,
+    openSettings: (String?) -> Unit,
+    openDuplex: () -> Unit,
+    openScan: () -> Unit,
+    openEditor: (String) -> Unit = {},
+    openPrinters: () -> Unit = {},
+) {
     val queue by vm.queue.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var passwordFor by remember { mutableStateOf<QueueItem?>(null) }
+    var noteDialog by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addUris(uris, copy = false)
     }
     val printer = settings.printers.firstOrNull { it.id == (queue.printerId ?: settings.defaultPrinterId) }
 
+    val waitingIds = queue.items.filter { it.status == JobStatus.WAITING }.map { it.id }
     val jobRow: @Composable (QueueItem) -> Unit = { item ->
+        // Order only matters between waiting jobs, so arrows show only where a move is possible.
+        val pos = waitingIds.indexOf(item.id)
         QueueRow(
             item, queue.batchSettings.let { item.settings ?: it }.duplex != DuplexMode.OFF,
-            onUp = { vm.move(item.id, -1) }, onDown = { vm.move(item.id, 1) },
+            onUp = if (pos > 0) ({ vm.move(item.id, -1) }) else null,
+            onDown = if (pos >= 0 && pos < waitingIds.size - 1) ({ vm.move(item.id, 1) }) else null,
             onSettings = { openSettings(item.id) }, onEdit = { openEditor(item.id) }, onRemove = { vm.remove(item.id) },
             onCancel = { vm.cancelItem(item.id) }, onRetry = { vm.retry(item.id) },
             onResume = { fromStart -> vm.resume(item.id, fromStart) },
@@ -107,7 +123,7 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
     }
 
     Box(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 var menu by remember { mutableStateOf(false) }
                 TabHeader(stringResource(R.string.queue_title), edge = 4.dp) {
@@ -124,8 +140,34 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
                 }
             }
             item {
-                PrinterHero(printer, waiting = queue.items.count { it.status == JobStatus.WAITING },
-                    onAdd = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) }, onScan = openScan)
+                val waitingCount = queue.items.count { it.status == JobStatus.WAITING }
+                PrinterHero(
+                    printer = printer,
+                    waiting = waitingCount,
+                    onOpenPrinters = openPrinters,
+                    onAdd = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) },
+                    onScan = openScan,
+                    onNote = { noteDialog = true },
+                    inkLeft = rememberInkLeft(vm, printer),
+                )
+            }
+            if (queue.items.any { it.status == JobStatus.WAITING } && settings.presets.isNotEmpty()) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        settings.presets.forEach { preset ->
+                            val active = queue.batchSettings == preset.settings
+                            FilterChip(
+                                selected = active,
+                                onClick = { vm.setBatchSettings(preset.settings) },
+                                label = { Text(presetName(preset)) },
+                            )
+                        }
+                    }
+                }
             }
             progress?.let { p ->
                 item {
@@ -153,19 +195,6 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
             items(active, key = { it.id }) { item ->
                 Box(Modifier.animateItem()) { jobRow(item) }
             }
-            if (active.isNotEmpty() || progress != null) item {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val waiting = queue.items.count { it.status == JobStatus.WAITING }
-                    if (progress != null) {
-                        OutlinedButton(onClick = { vm.pause() }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) { Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.pause)) }
-                    } else {
-                        Button(onClick = { vm.startPrinting() }, enabled = waiting > 0, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.print_n, waiting))
-                        }
-                    }
-                    if (queue.paused) AssistChip(onClick = { vm.startPrinting() }, label = { Text(stringResource(R.string.queue_paused)) })
-                }
-            }
             if (completed.isNotEmpty()) {
                 item(key = "completed_header") {
                     CompletedHeader(completed.size, expanded = !settings.completedCollapsed, modifier = Modifier.animateItem(),
@@ -177,11 +206,44 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) },
-            icon = { Icon(Icons.Filled.Add, null) },
-            text = { Text(stringResource(R.string.add_files)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        // The main action lives at the bottom, in thumb reach: print what is waiting, or pause what is printing.
+        val waiting = waitingIds.size
+        androidx.compose.animation.AnimatedVisibility(
+            visible = progress != null || waiting > 0,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 2.dp, shadowElevation = 6.dp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (progress != null) {
+                        // The progress card above already names the file; the bar only offers the action.
+                        OutlinedButton(onClick = { vm.pause() }, modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.large,
+                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.pause))
+                        }
+                    } else {
+                        if (queue.paused) AssistChip(onClick = { vm.startPrinting() }, label = { Text(stringResource(R.string.queue_paused)) })
+                        Button(onClick = { vm.startPrinting() }, modifier = Modifier.weight(1f).height(52.dp),
+                            shape = MaterialTheme.shapes.large, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(Icons.Filled.Print, null); Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.print_n, waiting), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (noteDialog) {
+        QuickNoteDialog(
+            onAdd = { title, body, checklist -> vm.addQuickNote(title, body, checklist) },
+            onDismiss = { noteDialog = false },
         )
     }
 
@@ -203,7 +265,7 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
 @Composable
 private fun QueueRow(
     item: QueueItem, duplex: Boolean,
-    onUp: () -> Unit, onDown: () -> Unit, onSettings: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit,
+    onUp: (() -> Unit)?, onDown: (() -> Unit)?, onSettings: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit,
     onCancel: () -> Unit, onRetry: () -> Unit, onResume: (Boolean) -> Unit, onPassword: () -> Unit, onDuplex: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -230,9 +292,9 @@ private fun QueueRow(
                         color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     item.error?.let { Text(ctx.messageText("err_$it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 }
-                Column {
-                    IconButton(onClick = onUp, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
-                    IconButton(onClick = onDown, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
+                if (onUp != null || onDown != null) Column {
+                    IconButton(onClick = { onUp?.invoke() }, enabled = onUp != null, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
+                    IconButton(onClick = { onDown?.invoke() }, enabled = onDown != null, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -276,18 +338,29 @@ fun statusText(s: JobStatus): String = stringResource(when (s) {
 
 /** Top card of the queue: the printer at a glance (state and ink) and the three things people do most. */
 @Composable
-private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting: Int, onAdd: () -> Unit, onScan: () -> Unit) {
+private fun PrinterHero(
+    printer: com.printrev.core.model.SavedPrinter?,
+    waiting: Int,
+    onOpenPrinters: () -> Unit,
+    onAdd: () -> Unit,
+    onScan: () -> Unit,
+    onNote: () -> Unit,
+    inkLeft: com.printrev.core.ink.InkLeft? = null,
+) {
     val caps = printer?.capabilities
     // One hue, darkening toward the corner: reads like a pool of ink rather than a rainbow.
     val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.Color.Black, 0.38f)))
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(brush)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onOpenPrinters).padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(printer?.name ?: stringResource(R.string.hero_no_printer), style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val stateText = when {
-                        printer == null -> stringResource(R.string.no_printer_yet)
+                        printer == null -> stringResource(R.string.hero_tap_printer)
                         caps == null -> stringResource(R.string.printers_not_read)
                         else -> stringResource(when (caps.state) {
                             com.printrev.core.model.PrinterStateKind.IDLE -> R.string.state_idle
@@ -301,6 +374,7 @@ private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting:
                 }
                 // Ink at a glance: one small bar per tank, in its own colour.
                 val inks = caps?.markers?.filter { (it.level ?: -1) >= 0 }.orEmpty().take(6)
+                    .ifEmpty { inkLeft?.let { estimatedMarkers(it) }.orEmpty() }
                 if (inks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.height(40.dp)) {
                     inks.forEach { mk ->
                         val c = mk.color?.split('#')?.getOrNull(1)?.take(6)?.let { hex -> runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrNull() } ?: MaterialTheme.colorScheme.onPrimary
@@ -313,7 +387,7 @@ private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting:
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroAction(Icons.Filled.Add, stringResource(R.string.add_files), Modifier.weight(1f), onAdd)
                 HeroAction(Icons.Outlined.DocumentScanner, stringResource(R.string.tab_scan), Modifier.weight(1f), onScan)
-                HeroAction(Icons.Outlined.ContentCopy, stringResource(R.string.scan_copy), Modifier.weight(1f), onScan)
+                HeroAction(Icons.Outlined.EditNote, stringResource(R.string.qnote_button), Modifier.weight(1f), onNote)
             }
         }
     }

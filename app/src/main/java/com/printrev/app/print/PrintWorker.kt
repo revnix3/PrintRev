@@ -68,7 +68,9 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         while (true) {
             val q = c.queue.value
             if (q.paused) return
-            val item = q.items.firstOrNull { it.status == JobStatus.WAITING } ?: return
+            // A test page sent on its own prints alone; the user's other waiting files stay waiting.
+            val only = inputData.getString(KEY_ONLY)
+            val item = q.items.firstOrNull { it.status == JobStatus.WAITING && (only == null || it.id == only) } ?: return
             val settings = c.engine.effectiveSettings(item)
             if (settings.duplex != DuplexMode.OFF) {
                 setStatus(item.id) { it.copy(status = JobStatus.NEEDS_USER, error = "use_duplex_wizard") }
@@ -92,19 +94,28 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                     val remaining = order.drop(already)
                     var done = already
                     // One printer job per tray load: the checkpoint after each is what makes resuming safe.
-                    for (chunk in remaining.chunked(q.trayCapacity.coerceAtLeast(1))) {
+                    // With a pause between sheets, every sheet is its own job and the app waits between them
+                    // (lets wet ink settle on photo paper, and gives the feeder time on thick paper).
+                    val pauseMs = c.settings.value.sheetPauseSeconds.coerceIn(0, 600) * 1000L
+                    val chunkSize = if (pauseMs > 0) 1 else q.trayCapacity.coerceAtLeast(1)
+                    for ((ci, chunk) in remaining.chunked(chunkSize).withIndex()) {
                         if (c.queue.value.items.firstOrNull { it.id == item.id }?.status == JobStatus.CANCELLED) return@use
+                        if (pauseMs > 0 && ci > 0) {
+                            notifyText(applicationContext.getString(R.string.notif_sheet_pause, (pauseMs / 1000).toInt()), done, order.size)
+                            kotlinx.coroutines.delay(pauseMs)
+                        }
                         c.engine.sendSides(printer, job, item.displayName, chunk.map { it to false }) { p ->
                             _progress.value = p.copy(sidesSent = done + p.sidesSent, sidesTotal = order.size)
                             notify(p.itemName, done + p.sidesSent, order.size)
                         }
                         done += chunk.size
                         setStatus(item.id) { it.copy(sidesDone = done) }
-                        if (done < order.size) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
+                        if (done < order.size && pauseMs == 0L) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
                     }
+                    val ink = measureInk(job, done / group.size.coerceAtLeast(1))
                     group.forEach { g ->
                         setStatus(g.id) { it.copy(status = JobStatus.DONE, sidesDone = done, error = null) }
-                        c.history.add(HistoryEntry(g.id + "_" + System.currentTimeMillis(), g.displayName, g.uri, printer.name, done, done, settings, System.currentTimeMillis(), true))
+                        c.history.add(HistoryEntry(g.id + "_" + System.currentTimeMillis(), g.displayName, g.uri, printer.name, done, done, settings, System.currentTimeMillis(), true, ink))
                     }
                 }
             } catch (e: CancellationException) {
@@ -130,7 +141,8 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val s = c.duplex.value
         if (!s.active) return
         val printer = c.engine.printer(s.printerId) ?: run { c.duplex.update { it.copy(error = "no_printer") }; return }
-        val profile = c.settings.value.paperPathFor(printer.id)
+        val knownPath = com.printrev.app.data.AssetPrinterDb.match(c.printerDb, printer)?.paperPath(printer.id)
+        val profile = c.settings.value.paperPathFor(printer.id, knownPath)
         val front = s.phase == DuplexSession.PHASE_READY
         c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_FRONTS else DuplexSession.PHASE_BACKS, error = null) }
         try {
@@ -150,9 +162,10 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                     val last = session.chunkIndex >= plan.chunks.size - 1
                     c.duplex.update { it.copy(phase = DuplexSession.PHASE_CHUNK_DONE) }
                     if (last && !session.calibration) {
+                        val ink = measureInk(job, plan.sheetCount * 2 / s.items.size.coerceAtLeast(1))
                         s.items.forEach { item ->
                             setStatus(item.id) { it.copy(status = JobStatus.DONE, error = null) }
-                            c.history.add(HistoryEntry(item.id + "_" + System.currentTimeMillis(), item.displayName, item.uri, printer.name, plan.sheetCount, plan.sheetCount * 2, s.settings, System.currentTimeMillis(), true))
+                            c.history.add(HistoryEntry(item.id + "_" + System.currentTimeMillis(), item.displayName, item.uri, printer.name, plan.sheetCount, plan.sheetCount * 2, s.settings, System.currentTimeMillis(), true, ink))
                         }
                     }
                     notifyAction(applicationContext.getString(if (last) R.string.notif_duplex_done else R.string.notif_next_chunk))
@@ -190,6 +203,11 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(NOTIF_ID, n)
     }
 
+    private fun notifyText(text: String, done: Int, total: Int) {
+        try { NotificationManagerCompat.from(applicationContext).notify(NOTIF_ID, notification(text, done, total).notification) }
+        catch (_: SecurityException) {}
+    }
+
     private fun notify(name: String, done: Int, total: Int) {
         try { NotificationManagerCompat.from(applicationContext).notify(NOTIF_ID, notification(applicationContext.getString(R.string.notif_progress, name, done, total), done, total).notification) }
         catch (_: SecurityException) {}
@@ -207,8 +225,33 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         try { NotificationManagerCompat.from(applicationContext).notify(ACTION_ID, n) } catch (_: SecurityException) {}
     }
 
+    /**
+     * How much of each ink [sides] sides of this job used, from up to three of its pages drawn small.
+     * Feeds the tank estimate, so a page of photos counts for more than a page of text.
+     */
+    private fun measureInk(job: com.printrev.app.print.PreparedJob, sides: Int): com.printrev.core.model.InkUse? = try {
+        val all = job.sidesByFile.flatten()
+        val picks = listOf(0, all.size / 2, all.size - 1).filter { it in all.indices }.distinct()
+        var c0 = 0.0; var m0 = 0.0; var y0 = 0.0; var k0 = 0.0
+        for (i in picks) {
+            val raster = com.printrev.app.render.SideRaster(all[i], job.fmt, { job.docs[it] }, false, job.settings.mirror, job.lut, job.settings.watermarkText, maxSourcePx = 400)
+            val bmp = raster.toBitmap(minOf(1f, 160f / maxOf(job.fmt.widthPx, job.fmt.heightPx)))
+            raster.close()
+            val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+            bmp.recycle()
+            val cov = com.printrev.core.ink.InkCost.coverage(px)
+            c0 += cov.c; m0 += cov.m; y0 += cov.y; k0 += cov.k
+        }
+        val n = picks.size.coerceAtLeast(1)
+        com.printrev.core.ink.InkEstimator.use(com.printrev.core.ink.Coverage(c0 / n, m0 / n, y0 / n, k0 / n), sides,
+            job.settings.colorMode == com.printrev.core.model.ColorMode.MONOCHROME)
+    } catch (e: Throwable) {
+        null
+    }
+
     companion object {
         const val KEY_MODE = "mode"
+        const val KEY_ONLY = "only"
         const val MODE_QUEUE = "queue"
         const val MODE_DUPLEX = "duplex"
         const val WORK_NAME = "printrev_print"
@@ -219,11 +262,13 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val progress: StateFlow<Progress?> get() = _progress
 
         fun startQueue(context: Context) = enqueue(context, MODE_QUEUE, ExistingWorkPolicy.KEEP)
+        /** Prints one queue item and stops; if the queue is already running, the item simply joins it. */
+        fun startOne(context: Context, itemId: String) = enqueue(context, MODE_QUEUE, ExistingWorkPolicy.KEEP, itemId)
         fun startDuplexPass(context: Context) = enqueue(context, MODE_DUPLEX, ExistingWorkPolicy.KEEP)
         fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
 
-        private fun enqueue(context: Context, mode: String, policy: ExistingWorkPolicy) {
-            val req = OneTimeWorkRequestBuilder<PrintWorker>().setInputData(workDataOf(KEY_MODE to mode)).build()
+        private fun enqueue(context: Context, mode: String, policy: ExistingWorkPolicy, only: String? = null) {
+            val req = OneTimeWorkRequestBuilder<PrintWorker>().setInputData(workDataOf(KEY_MODE to mode, KEY_ONLY to only)).build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, req)
         }
         fun workInfo(context: Context) = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME)

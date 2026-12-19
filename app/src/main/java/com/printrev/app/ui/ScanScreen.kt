@@ -127,7 +127,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDuplex: () -> Unit, openPrinters: () -> Unit) {
+fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDuplex: () -> Unit, openPrinters: () -> Unit, autoCamera: Boolean = false, onAutoCameraDone: () -> Unit = {}) {
     val ctx = LocalContext.current
     val stack by vm.stack.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
@@ -147,7 +147,8 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = pendingCamera
-        if (ok && u != null) vm.importImages(listOf(Uri.parse(u)), "camera")
+        // Camera photos go through the corner check (page found, straightened and cleaned) before joining the stack.
+        if (ok && u != null) vm.startDocCapture(Uri.parse(u))
         pendingCamera = null
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> vm.importImages(uris, "gallery") }
@@ -160,6 +161,19 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
         pendingCamera = uri.toString()
         try { camera.launch(uri) } catch (_: Exception) { pendingCamera = null; app.notify(UiMessage("err_no_camera")) }
     }
+    // Opened from the quick-settings tile or the widget: go straight to the camera.
+    LaunchedEffect(autoCamera) { if (autoCamera) { openCamera(); onAutoCameraDone() } }
+    val capture by vm.capture.collectAsStateWithLifecycle()
+    capture?.let { cap ->
+        DocCropDialog(
+            cap,
+            onFilter = { vm.setCaptureFilter(it) },
+            onKeep = { vm.finishDocCapture(it) },
+            onRetake = { vm.cancelDocCapture(); openCamera() },
+            onCancel = { vm.cancelDocCapture() },
+        )
+    }
+
     fun share() = vm.pdfForSharing { uri ->
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.scan_share)))
@@ -208,6 +222,15 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
                 }
             }
             if (stack.pages.isEmpty()) item { Note(stringResource(R.string.scan_pages_empty)) }
+            if (stack.pages.isNotEmpty()) item(key = "filters") {
+                // Filters apply to every page and to the next scans; the scanned files stay untouched underneath.
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.printrev.core.scan.DocFilter.entries.forEach { f ->
+                        androidx.compose.material3.FilterChip(selected = stack.filter == f, onClick = { vm.setFilter(f) },
+                            label = { Text(filterLabel(f)) })
+                    }
+                }
+            }
             items(stack.pages.chunked(3), key = { row -> row.first().id }) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { p ->
@@ -433,7 +456,7 @@ private fun PageTile(
     p: ScanPage, number: Int, canEarlier: Boolean, canLater: Boolean, modifier: Modifier,
     onOpen: () -> Unit, onRotate: () -> Unit, onEarlier: () -> Unit, onLater: () -> Unit, onDelete: () -> Unit,
 ) {
-    val thumb by produceState<ImageBitmap?>(null, p.path, p.rotation) {
+    val thumb by produceState<ImageBitmap?>(null, p.path, p.rotation, p.filter) {
         value = withContext(Dispatchers.IO) { try { ScanImages.thumbnail(p, 360)?.asImageBitmap() } catch (_: Throwable) { null } }
     }
     var menu by remember { mutableStateOf(false) }
@@ -479,10 +502,10 @@ private fun ActionBar(busy: Boolean, onPrint: () -> Unit, onSavePdf: () -> Unit,
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(CircleShape))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onPrint, enabled = !busy, modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.large) {
-                    Icon(Icons.Filled.Print, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.scan_print))
+                    Icon(Icons.Filled.Print, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.scan_print), maxLines = 1, softWrap = false)
                 }
                 FilledTonalButton(onClick = onSavePdf, enabled = !busy, modifier = Modifier.height(52.dp), shape = MaterialTheme.shapes.large) {
-                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.scan_save_pdf))
+                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.scan_save_pdf), maxLines = 1, softWrap = false)
                 }
                 FilledTonalIconButton(onClick = onShare, enabled = !busy, modifier = Modifier.size(52.dp)) { Icon(Icons.Outlined.Share, stringResource(R.string.scan_share)) }
                 Box {
@@ -579,7 +602,7 @@ private fun QuickCopyDialog(onDismiss: () -> Unit, onCopy: (Int, Boolean) -> Uni
 
 @Composable
 private fun PagePreview(p: ScanPage, number: Int, onClose: () -> Unit) {
-    val img by produceState<ImageBitmap?>(null, p.path, p.rotation) {
+    val img by produceState<ImageBitmap?>(null, p.path, p.rotation, p.filter) {
         value = withContext(Dispatchers.IO) { try { ScanImages.thumbnail(p, 2000)?.asImageBitmap() } catch (_: Throwable) { null } }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

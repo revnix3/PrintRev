@@ -6,6 +6,120 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
+### Added
+- Ink tanks page (Tools > Colour > Ink tanks): photograph the tanks, in one photo or several, mark
+  each tank with a box and the app reads its level. Readings, refills and hand-set levels are kept
+  per tank, and each printed job takes off what it really used, measured from its pages (colour or
+  black, one or two sides). Levels sent by the printer's own sensors are shown when it reports them.
+- Cost of one sheet from the ink bottle prices and the price of a ream of paper (Settings > Cost).
+- Scanner filters for every page of a scan: original, clean paper, vivid, grey, black and white.
+- Editor: straighten slider with grid, shadows and highlights, sharpen, vignette, the scanner's
+  paper filters, highlighter, line, arrow, box and circle, three text faces with bold and a label
+  behind, redo, and press-and-hold to compare with the original.
+- Ready-made pages: line colour, weight (thin, normal, bold) and pattern (solid, dashed, dotted)
+  for each kind, a title at the top, a note and page numbers at the bottom, a logo and a signature.
+  Each kind remembers its own look.
+- "What's new" sheet on the first start after an update, shown once.
+- Background motif follows the palette: crow feathers, dandelions or leaves (can be fixed by hand).
+
+### Changed
+- The chosen palette now tints the whole app (background, cards and bars), lightly, not only the
+  swatches.
+- Tools are grouped into square tiles (two-sided, colour and ink, pages) that open in place.
+- Settings are split into tabs: Look, Printing, Cost, Scanning, General.
+- Test pages added from Tools print on their own and no longer start the rest of the queue.
+
+
+## [0.8.1] - 2026-12-19
+
+### Added
+- Font choice in Settings: five bundled typefaces that cover Arabic and Latin. Formal: Plex,
+  Naskh, Tajawal. Casual: Lemonada, Marhey. Each card shows the font in its own face.
+- Faint leaves behind the main tabs, tinted with the chosen palette in slightly different shades.
+  They can be turned off in Settings.
+- Ink estimate for tank printers that send no levels over the network (the Canon G series among
+  them): tap "I just filled the tanks" on the printer card, and the app counts printed sides against
+  the bottle yields to show what is probably left, on the card and in the queue's top card.
+- Tablets, foldables and landscape get a side navigation rail, and the tabs keep a readable width
+  instead of stretching across the screen.
+
+### Changed
+- The Print button now sits in a bar at the bottom of the queue, in thumb reach; the second
+  "Add files" button is gone (the top card already has it).
+- Reorder arrows show only on waiting jobs that can actually move.
+- Palette dots redrawn: accent and its light tone split on the diagonal, readable in dark mode, with
+  a clear ring around the chosen one.
+- Ink names and percentages follow the app language (أسود، سماوي… and ٪).
+- The printer card shows the address under the name instead of repeating the model, and no longer
+  says "borderless: not reported".
+
+### Fixed
+- A test page now prints on its own; it no longer starts the other files waiting in the queue.
+- The scan screen's Print button no longer breaks its label over two lines.
+- "Share report" on a printer card wrapped to one letter per line on narrow phones.
+- Printer database: DCP-T520W has its own entry with manual two-sided printing (it was merged with
+  the T720DW, which turns paper automatically).
+
+## [0.8.0] - 2026-12-18
+
+### Added
+- Camera-based colour calibration: print the 24-patch target sheet, photograph it in daylight (no
+  Google or proprietary vision libraries), check the four corners, and let PrintRev normalize room
+  lighting from the paper-white gutters and solve slider corrections via CIEDE2000.
+- Community printer database (`printers/*.json`) bundled into the APK and validated in CI: matches
+  printers by model string, supplies starting manual-duplex paths, ink bottle yields and notes in
+  Arabic and English, and lets any printer card export a privacy-safe report in one tap.
+- Settings backup and restore (`printrev-backup.json`): exports and restores saved printers,
+  verified two-sided paper paths, colour profiles, custom presets, ink prices and appearance — useful
+  when migrating from a debug-signed APK to a release-signed or F-Droid build.
+- Quick note & clipboard printing right from the Queue top card (with optional checklist boxes), plus
+  three new paper templates: Checklist, Weekly planner and Handwriting practice staves.
+- Queue quick-preset chips strip, active queue count badge on the bottom navigation bar, and a
+  printed sheets/sides statistics summary at the top of Print History.
+- Release signing helper scripts (`scripts/make-release-key.ps1` and `scripts/make-release-key.sh`),
+  reproducible-build `vcsInfo` stripping, and `-Pprintrev.unsigned=true` for F-Droid builds.
+
+### Changed
+- Renamed version-stamped files (`Settings07.kt` → `SettingsGroups.kt`, `strings_07.xml` →
+  `strings_tools.xml`) and made ink bottle page yields editable in Settings.
+
+### Fixed
+- Nullable `pageCount` compile check in `JobSettingsScreen` when opening the numbered page picker.
+- Consistent repository URL casing across F-Droid metadata and changelog links.
+
+## [0.7.0] - 2026-12-18
+
+This release joins the planned 0.5 (print from anywhere), 0.6 (smoother use) and 0.7 (cable and
+publishing) steps into one update.
+
+### Added
+- Print from any app: PrintRev is now an Android print service. Jobs land in PrintRev's queue and
+  print at once (or wait, if you turn that off). Two-sided jobs open the duplex guide.
+- Quick Settings tiles "Print files" and "Scan document", and a home-screen widget that shows the
+  queue and has Print and Scan buttons.
+- Camera document scan: finds the page edges (on the phone, no Google libraries), lets you drag the
+  corners, straightens the page and cleans it for printing (document, grey, black and white).
+- Scans can be saved to a folder by themselves, as one PDF or a JPEG per page. Pick a folder that
+  Nextcloud or Syncthing syncs and they reach your computer without another step.
+- Printing over a USB cable for printers that speak IPP-over-USB. The printer shows up on the
+  Printers tab when it is plugged in.
+- Settings per printer: keep the current print settings as a printer's own; choosing that printer
+  brings them back.
+- Page picker with numbered buttons next to the typed page range.
+- Pause between sheets (sends one sheet at a time and waits, so wet ink can settle).
+- Nozzle check page, and a reminder after a set number of days without printing so the ink does
+  not dry in the head. Tapping the reminder opens the check.
+- Ink cost estimate in the print settings, from the bottle prices you enter.
+- Animated guide for turning the stack over in manual two-sided printing.
+- Release builds can be signed with your own key from `keystore.properties` or CI secrets, and a
+  tag like `v0.7.0` builds and publishes a signed APK as a GitHub release.
+
+### Changed
+- Swipe left and right between the tabs.
+- The plain Build workflow no longer runs on tags; the new Release workflow does.
+
 ### Fixed
 - The first tap on a calibration slider could throw it to the far end, because the Reset button
   appeared under the finger and pushed the slider down.
@@ -82,5 +196,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Ring-around colour calibration, presets and print history.
 - Arabic and English.
 
-[Unreleased]: https://github.com/weebos2/printrev/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/weebos2/printrev/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/weebos2/printrev/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/weebos2/printrev/compare/v0.4.0...v0.7.0
 [0.4.0]: https://github.com/weebos2/printrev/releases/tag/v0.4.0

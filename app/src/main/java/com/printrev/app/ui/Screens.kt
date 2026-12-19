@@ -19,8 +19,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.Pin
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
@@ -115,16 +122,20 @@ fun PrintersScreen(vm: AppViewModel, modifier: Modifier) {
     val found by vm.found.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
     var addDialog by remember { mutableStateOf(false) }
+    var catalogDialog by remember { mutableStateOf(false) }
 
     // Look for printers only while this tab is on screen, to save battery.
     DisposableEffect(Unit) { vm.startDiscovery(); onDispose { vm.stopDiscovery() } }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TabHeader(stringResource(R.string.tab_printers))
+        TabHeader(stringResource(R.string.tab_printers)) {
+            TextButton(onClick = { catalogDialog = true }) { Text(stringResource(R.string.pdb_title)) }
+        }
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionTitle(stringResource(R.string.printers_saved))
             if (settings.printers.isEmpty()) EmptyState(Icons.Outlined.Print, stringResource(R.string.printers_none), stringResource(R.string.printers_help))
             settings.printers.forEach { p -> SavedPrinterCard(vm, p, selected = p.id == queue.printerId) }
+            UsbPrintersSection(vm, settings.printers)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.printers_found)) }
@@ -174,6 +185,7 @@ fun PrintersScreen(vm: AppViewModel, modifier: Modifier) {
             dismissButton = { TextButton(onClick = { addDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    if (catalogDialog) PrinterCatalogDialog(vm.knownPrinters) { catalogDialog = false }
 }
 
 @Composable
@@ -184,14 +196,16 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Filled.Print)
+                IconBadge(if (p.isUsb) Icons.Filled.Usb else Icons.Filled.Print)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (selected) Icon(Icons.Filled.CheckCircle, stringResource(R.string.printers_default), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(18.dp))
                     }
-                    Text(caps?.makeAndModel ?: p.uri, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The model usually repeats the name; then the address is the more useful second line.
+                    val model = caps?.makeAndModel?.takeIf { !it.equals(p.name, ignoreCase = true) }
+                    Text(model ?: (runCatching { java.net.URI(p.uri).let { u -> u.host + (if (u.port > 0) ":" + u.port else "") } }.getOrNull() ?: p.uri), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = { vm.refresh(p) }) { Icon(Icons.Filled.Refresh, stringResource(R.string.printers_refresh)) }
                 IconButton(onClick = { confirmRemove = true }) { Icon(Icons.Outlined.Delete, stringResource(R.string.remove)) }
@@ -211,17 +225,19 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(state) + (caps.stateMessage?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
                     }
+                    // Saying nothing beats "not reported": many printers never list borderless sizes.
                     val borderless = caps.borderlessSizes
-                    Text(
-                        if (borderless.isEmpty()) stringResource(R.string.printers_no_borderless)
-                        else stringResource(R.string.printers_borderless_sizes, borderless.map { paperLabel(it) }.joinToString("، ")),
+                    if (borderless.isNotEmpty()) Text(
+                        stringResource(R.string.printers_borderless_sizes, borderless.map { paperLabel(it) }.joinToString("، ")),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     p.scanner?.let { sc ->
                         Text(stringResource(R.string.printers_scanner_yes, if (sc.protocol == com.printrev.core.model.ScanProtocol.ESCL) "eSCL" else "WSD"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    caps.markers.filter { (it.level ?: -1) >= 0 }.forEach { mk -> InkBar(mk) }
+                    val reported = caps.markers.filter { (it.level ?: -1) >= 0 }
+                    reported.forEach { mk -> InkBar(mk) }
+                    if (reported.isEmpty()) InkLeftBlock(vm, p)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
                     if (!selected) Button(onClick = { vm.selectPrinter(p.id) }) { Text(stringResource(R.string.printers_use)) }
@@ -229,6 +245,7 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Icon(Icons.Outlined.Straighten, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.test_ruler))
                     }
                 }
+                PrinterDefaultsRow(vm, p)
             }
         }
     }
@@ -244,43 +261,91 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
 
 // ---------------------------------------------------------------- tools
 
+private enum class ToolGroup { DUPLEX, COLOR, PAGES }
+
+private class ToolAction(val icon: ImageVector, val title: Int, val sub: Int, val highlight: Boolean = false, val run: () -> Unit)
+
 @Composable
-fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit) {
+fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}) {
+    // Square groups; tapping one folds out its own tools right below it. One group is open at a time.
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ToolGroup?>(if (highlightNozzle) ToolGroup.COLOR else null) }
+    val actions = mapOf(
+        ToolGroup.DUPLEX to listOf(
+            ToolAction(Icons.Outlined.Flip, R.string.tool_duplex, R.string.tool_duplex_sub, run = openDuplex),
+            ToolAction(Icons.Outlined.Pin, R.string.test_duplex, R.string.test_duplex_sub) { vm.startDuplexCalibration(); openDuplex() },
+        ),
+        ToolGroup.COLOR to listOf(
+            ToolAction(Icons.Outlined.Palette, R.string.tool_color, R.string.tool_color_sub, run = openColor),
+            ToolAction(Icons.Outlined.Opacity, R.string.tool_ink_tanks, R.string.tool_ink_tanks_sub, run = openInkTanks),
+            ToolAction(Icons.Outlined.ColorLens, R.string.test_color, R.string.test_color_sub) { vm.addTestPage(TestPages.COLOR_CHECK) },
+            ToolAction(Icons.Outlined.WaterDrop, R.string.test_nozzle, R.string.test_nozzle_sub, highlight = highlightNozzle) { vm.printNozzleCheck() },
+        ),
+        ToolGroup.PAGES to listOf(
+            ToolAction(Icons.Outlined.GridOn, R.string.tpl_title, R.string.tpl_sub, run = openTemplates),
+            ToolAction(Icons.Outlined.Straighten, R.string.test_ruler, R.string.test_ruler_sub) { vm.addTestPage(TestPages.RULER) },
+        ),
+    )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TabHeader(stringResource(R.string.tab_tools))
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ToolTile(Icons.Outlined.DocumentScanner, stringResource(R.string.scan_title), stringResource(R.string.tool_scan_sub), Modifier.weight(1f), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, openScan)
-                ToolTile(Icons.Outlined.Flip, stringResource(R.string.tool_duplex), stringResource(R.string.tool_duplex_sub), Modifier.weight(1f), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, openDuplex)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ToolTile(Icons.Outlined.Palette, stringResource(R.string.tool_color), stringResource(R.string.tool_color_sub), Modifier.weight(1f), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, openColor)
-                ToolTile(Icons.Outlined.History, stringResource(R.string.tool_history), stringResource(R.string.tool_history_sub), Modifier.weight(1f), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant, openHistory)
-            }
-            Card(onClick = openTemplates, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.GridOn, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.tpl_title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.tpl_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            val scheme = MaterialTheme.colorScheme
+            @Composable
+            fun GroupTile(g: ToolGroup?, icon: ImageVector, title: Int, sub: Int, container: Color, content: Color, m: Modifier, onClick: () -> Unit) =
+                ToolTile(icon, stringResource(title), stringResource(sub), m, container, content, selected = g != null && open == g, onClick = onClick)
+            @Composable
+            fun Folded(g: ToolGroup) {
+                androidx.compose.animation.AnimatedVisibility(open == g,
+                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+                    ToolActionGrid(actions.getValue(g))
                 }
             }
-            SectionTitle(stringResource(R.string.tool_test_pages))
-            ToolRow(Icons.Outlined.Straighten, stringResource(R.string.test_ruler), stringResource(R.string.test_ruler_sub), tonal = false) { vm.addTestPage(TestPages.RULER) }
-            ToolRow(Icons.Outlined.Flip, stringResource(R.string.test_duplex), stringResource(R.string.test_duplex_sub), tonal = false) { vm.startDuplexCalibration(); openDuplex() }
-            ToolRow(Icons.Outlined.Palette, stringResource(R.string.test_color), stringResource(R.string.test_color_sub), tonal = false) { vm.addTestPage(TestPages.COLOR_CHECK) }
+            fun toggle(g: ToolGroup) { open = if (open == g) null else g }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GroupTile(ToolGroup.DUPLEX, Icons.Outlined.Flip, R.string.toolgrp_duplex, R.string.toolgrp_duplex_sub, scheme.tertiaryContainer, scheme.onTertiaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.DUPLEX) }
+                GroupTile(ToolGroup.COLOR, Icons.Outlined.Palette, R.string.toolgrp_color, R.string.toolgrp_color_sub, scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.COLOR) }
+            }
+            Folded(ToolGroup.DUPLEX); Folded(ToolGroup.COLOR)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GroupTile(ToolGroup.PAGES, Icons.Outlined.GridOn, R.string.toolgrp_pages, R.string.toolgrp_pages_sub, scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.PAGES) }
+                GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.weight(1f), openHistory)
+            }
+            Folded(ToolGroup.PAGES)
             Note(stringResource(R.string.tool_test_note))
+        }
+    }
+}
+
+/** The tools of one open group, as small squares two to a row. */
+@Composable
+private fun ToolActionGrid(items: List<ToolAction>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { a ->
+                    Card(onClick = a.run, modifier = Modifier.weight(1f).height(112.dp), shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = if (a.highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Icon(a.icon, null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text(stringResource(a.title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(a.sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
 
 /** A square-ish tool tile: big tinted icon, title and one-line description. */
 @Composable
-private fun ToolTile(icon: ImageVector, title: String, sub: String, modifier: Modifier, container: Color, content: Color, onClick: () -> Unit) {
+private fun ToolTile(icon: ImageVector, title: String, sub: String, modifier: Modifier, container: Color, content: Color, selected: Boolean = false, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = modifier.height(148.dp), shape = MaterialTheme.shapes.extraLarge,
+        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, content) else null,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(content.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -294,24 +359,73 @@ private fun ToolTile(icon: ImageVector, title: String, sub: String, modifier: Mo
     }
 }
 
+/** Ink left by the app's own count, for printers that do not send percentages. Null until the user marks a refill. */
 @Composable
-private fun ToolRow(icon: ImageVector, title: String, sub: String, tonal: Boolean = true, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (tonal) IconBadge(icon) else IconBadge(icon, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+fun rememberInkLeft(vm: AppViewModel, p: SavedPrinter?): com.printrev.core.ink.InkLeft? {
+    val history by vm.history.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    if (p == null) return null
+    return remember(history, p.tankReadings, p.name, settings.inkPrices) {
+        com.printrev.core.ink.InkEstimator.estimate(history, p.name, p.tankReadings, settings.inkPrices)
+    }
+}
+
+/** The four tanks of an estimate as markers, so the same bars can draw them. */
+fun estimatedMarkers(left: com.printrev.core.ink.InkLeft): List<com.printrev.core.model.Marker> =
+    com.printrev.core.model.Tank.entries.mapNotNull { t ->
+        val v = left.levels[t] ?: return@mapNotNull null
+        com.printrev.core.model.Marker(tankName(t), tankHex(t), (v * 100).toInt(), "ink")
+    }
+
+fun tankName(t: com.printrev.core.model.Tank) = when (t) {
+    com.printrev.core.model.Tank.K -> "Black"; com.printrev.core.model.Tank.C -> "Cyan"
+    com.printrev.core.model.Tank.M -> "Magenta"; com.printrev.core.model.Tank.Y -> "Yellow"
+}
+
+fun tankHex(t: com.printrev.core.model.Tank) = when (t) {
+    com.printrev.core.model.Tank.K -> "#000000"; com.printrev.core.model.Tank.C -> "#00A0E0"
+    com.printrev.core.model.Tank.M -> "#E0007A"; com.printrev.core.model.Tank.Y -> "#F5D000"
+}
+
+/**
+ * Many tank printers (the Canon G series among them) keep ink levels to their own panel and send none
+ * over the network. Then the app counts printed sides since the tanks were last filled.
+ */
+@Composable
+private fun InkLeftBlock(vm: AppViewModel, p: SavedPrinter) {
+    val left = rememberInkLeft(vm, p)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (left == null) {
+            Text(stringResource(R.string.ink_not_reported), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            estimatedMarkers(left).forEach { InkBar(it) }
+            Text(stringResource(R.string.ink_estimate_note2), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.FilledTonalButton(onClick = { vm.markInkRefilled(p.id) }) {
+            Icon(Icons.Outlined.WaterDrop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.ink_refilled_now))
         }
     }
 }
 
+/** Printers report ink names in English ("Black", "PGBK", "Cyan ink"); show the common ones in the app's language. */
 @Composable
-private fun InkBar(mk: com.printrev.core.model.Marker) {
+fun inkName(raw: String): String {
+    val n = raw.lowercase()
+    val id = when {
+        "photo" in n && "black" in n -> R.string.ink_photo_black
+        "black" in n || n == "k" || n == "pgbk" || n == "bk" -> R.string.ink_black
+        "cyan" in n -> R.string.ink_cyan
+        "magenta" in n -> R.string.ink_magenta
+        "yellow" in n -> R.string.ink_yellow
+        "tri" in n && "colo" in n -> R.string.ink_tricolor
+        else -> 0
+    }
+    return if (id != 0) stringResource(id) else raw
+}
+
+@Composable
+internal fun InkBar(mk: com.printrev.core.model.Marker) {
     val c = remember(mk.color) {
         mk.color?.split('#')?.getOrNull(1)?.take(6)?.let { hex -> runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrNull() }
     } ?: MaterialTheme.colorScheme.primary
@@ -319,11 +433,11 @@ private fun InkBar(mk: com.printrev.core.model.Marker) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(c).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(mk.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
+        Text(inkName(mk.name), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
         LinearProgressIndicator(progress = { level / 100f }, color = c, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text("$level%", style = MaterialTheme.typography.labelMedium, color = if (level < 15) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ink_percent, level), style = MaterialTheme.typography.labelMedium, color = if (level < 15) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -336,6 +450,16 @@ fun HistoryScreen(vm: AppViewModel, onClose: () -> Unit) {
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     SubPage(stringResource(R.string.tool_history), onClose) {
         if (history.isEmpty()) { EmptyState(Icons.Outlined.History, stringResource(R.string.history_empty)); return@SubPage }
+        val okJobs = history.filter { it.ok }
+        val totalSheets = okJobs.sumOf { it.sheets }
+        val totalSides = okJobs.sumOf { it.sides }
+        Group {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                StatCell(totalSheets.toString(), stringResource(R.string.history_stats_sheets), Modifier.weight(1f))
+                StatCell(totalSides.toString(), stringResource(R.string.history_stats_sides), Modifier.weight(1f))
+                StatCell(okJobs.size.toString(), stringResource(R.string.history_stats_jobs), Modifier.weight(1f))
+            }
+        }
         OutlinedButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.history_clear)) }
         history.forEach { h ->
             Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -365,83 +489,135 @@ fun HistoryScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
+@Composable
+private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
 // ---------------------------------------------------------------- settings
 
+private enum class SettingsTab(val label: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    LOOK(R.string.set_tab_look, Icons.Outlined.Palette),
+    PRINT(R.string.set_tab_print, Icons.Outlined.Print),
+    COST(R.string.set_tab_cost, Icons.Outlined.Payments),
+    SCAN(R.string.set_tab_scan, Icons.Outlined.DocumentScanner),
+    GENERAL(R.string.set_tab_general, Icons.Outlined.Tune),
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val queue by vm.queue.collectAsStateWithLifecycle()
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SettingsTab.LOOK) }
+    Column(modifier.fillMaxSize()) {
         TabHeader(stringResource(R.string.tab_settings))
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            SectionTitle(stringResource(R.string.set_appearance))
-            AppearanceGroup(s.theme) { t -> vm.updateAppSettings { it.copy(theme = t) } }
-
-            SectionTitle(stringResource(R.string.set_paper))
-            Group {
-                NumberSetting(stringResource(R.string.set_tray), queue.trayCapacity, 10..500, 10) { vm.setTrayCapacity(it) }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                NumberSetting(stringResource(R.string.set_chunk), s.duplexChunkSheets, 10..100, 5) { v -> vm.updateAppSettings { it.copy(duplexChunkSheets = v) } }
+        // Five clear groups instead of one long page; each tab scrolls on its own.
+        androidx.compose.material3.PrimaryScrollableTabRow(
+            selectedTabIndex = tab.ordinal, edgePadding = 12.dp, containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)) },
+        ) {
+            SettingsTab.entries.forEach { t ->
+                androidx.compose.material3.Tab(selected = tab == t, onClick = { tab = t },
+                    icon = { Icon(t.icon, null, Modifier.size(20.dp)) },
+                    text = { Text(stringResource(t.label), maxLines = 1) })
             }
-            Note(stringResource(R.string.set_chunk_sub))
-
-            SectionTitle(stringResource(R.string.set_dry))
-            Group {
-                NumberSetting(stringResource(R.string.set_dry_plain), s.inkDryDelaySecondsPlain, 0..600, 15) { v -> vm.updateAppSettings { it.copy(inkDryDelaySecondsPlain = v) } }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                NumberSetting(stringResource(R.string.set_dry_photo), s.inkDryDelaySecondsPhoto, 0..900, 30) { v -> vm.updateAppSettings { it.copy(inkDryDelaySecondsPhoto = v) } }
-            }
-
-            SectionTitle(stringResource(R.string.set_general))
-            Group {
-                if (Build.VERSION.SDK_INT >= 33) LanguageChoice()
-                SwitchRow(stringResource(R.string.set_arabic_digits), s.digitStyle == DigitStyle.ARABIC_INDIC) { on ->
-                    vm.updateAppSettings { it.copy(digitStyle = if (on) DigitStyle.ARABIC_INDIC else DigitStyle.WESTERN) }
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            when (tab) {
+                SettingsTab.LOOK -> {
+                    SectionTitle(stringResource(R.string.set_appearance))
+                    AppearanceGroup(s.theme) { t -> vm.updateAppSettings { it.copy(theme = t) } }
                 }
-                SwitchRow(stringResource(R.string.set_maintenance), s.maintenanceReminder, sub = stringResource(R.string.set_maintenance_sub)) { on ->
-                    vm.updateAppSettings { it.copy(maintenanceReminder = on) }
-                }
-                SwitchRow(stringResource(R.string.set_plain_warning), !s.plainPaperBorderlessWarningDismissed) { on ->
-                    vm.updateAppSettings { it.copy(plainPaperBorderlessWarningDismissed = !on) }
-                }
-            }
+                SettingsTab.PRINT -> {
+                    SectionTitle(stringResource(R.string.set_printing))
+                    PrintFlowGroup(vm, s)
 
-            if (s.presets.isNotEmpty()) {
-                SectionTitle(stringResource(R.string.set_presets))
-                Group {
-                    s.presets.forEach { p ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(presetName(p), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            IconButton(onClick = { vm.deletePreset(p.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.remove), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    SectionTitle(stringResource(R.string.set_paper))
+                    Group {
+                        NumberSetting(stringResource(R.string.set_tray), queue.trayCapacity, 10..500, 10) { vm.setTrayCapacity(it) }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        NumberSetting(stringResource(R.string.set_chunk), s.duplexChunkSheets, 10..100, 5) { v -> vm.updateAppSettings { it.copy(duplexChunkSheets = v) } }
+                    }
+                    Note(stringResource(R.string.set_chunk_sub))
+
+                    SectionTitle(stringResource(R.string.set_dry))
+                    Group {
+                        NumberSetting(stringResource(R.string.set_dry_plain), s.inkDryDelaySecondsPlain, 0..600, 15) { v -> vm.updateAppSettings { it.copy(inkDryDelaySecondsPlain = v) } }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        NumberSetting(stringResource(R.string.set_dry_photo), s.inkDryDelaySecondsPhoto, 0..900, 30) { v -> vm.updateAppSettings { it.copy(inkDryDelaySecondsPhoto = v) } }
+                    }
+
+                    if (s.presets.isNotEmpty()) {
+                        SectionTitle(stringResource(R.string.set_presets))
+                        Group {
+                            s.presets.forEach { p ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(presetName(p), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    IconButton(onClick = { vm.deletePreset(p.id) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.remove), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
+                        }
+                    }
+
+                    if (s.paperPaths.isNotEmpty()) {
+                        SectionTitle(stringResource(R.string.set_paper_paths))
+                        Group {
+                            s.paperPaths.forEach { pp ->
+                                val name = s.printers.firstOrNull { it.id == pp.printerId }?.name ?: pp.printerId
+                                Text(stringResource(if (pp.verified) R.string.set_path_verified else R.string.set_path_unverified, name),
+                                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+                            }
                         }
                     }
                 }
-            }
-
-            if (s.paperPaths.isNotEmpty()) {
-                SectionTitle(stringResource(R.string.set_paper_paths))
-                Group {
-                    s.paperPaths.forEach { pp ->
-                        val name = s.printers.firstOrNull { it.id == pp.printerId }?.name ?: pp.printerId
-                        Text(stringResource(if (pp.verified) R.string.set_path_verified else R.string.set_path_unverified, name),
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+                SettingsTab.COST -> {
+                    SectionTitle(stringResource(R.string.set_ink_cost))
+                    InkPriceGroup(vm, s.inkPrices)
+                    SectionTitle(stringResource(R.string.set_paper_cost))
+                    PaperCostGroup(vm, s.inkPrices)
+                    SheetCostSummary(s.inkPrices)
+                }
+                SettingsTab.SCAN -> {
+                    SectionTitle(stringResource(R.string.set_scans))
+                    ScanAutoSaveGroup(vm, s)
+                }
+                SettingsTab.GENERAL -> {
+                    SectionTitle(stringResource(R.string.set_general))
+                    Group {
+                        if (Build.VERSION.SDK_INT >= 33) LanguageChoice()
+                        SwitchRow(stringResource(R.string.set_arabic_digits), s.digitStyle == DigitStyle.ARABIC_INDIC) { on ->
+                            vm.updateAppSettings { it.copy(digitStyle = if (on) DigitStyle.ARABIC_INDIC else DigitStyle.WESTERN) }
+                        }
+                        SwitchRow(stringResource(R.string.set_maintenance), s.maintenanceReminder, sub = stringResource(R.string.set_maintenance_sub)) { on ->
+                            vm.updateAppSettings { it.copy(maintenanceReminder = on) }
+                        }
+                        SwitchRow(stringResource(R.string.set_plain_warning), !s.plainPaperBorderlessWarningDismissed) { on ->
+                            vm.updateAppSettings { it.copy(plainPaperBorderlessWarningDismissed = !on) }
+                        }
                     }
+
+                    SectionTitle(stringResource(R.string.set_backup))
+                    SettingsBackupGroup(vm)
+
+                    SectionTitle(stringResource(R.string.set_diag))
+                    DiagnosticsGroup(s)
+
+                    SectionTitle(stringResource(R.string.set_about))
+                    Group {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                            IconBadge(Icons.Outlined.Lock, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(R.string.set_privacy), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Text(stringResource(R.string.app_name) + " " + com.printrev.app.BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = TextAlign.Center)
                 }
             }
-
-            SectionTitle(stringResource(R.string.set_diag))
-            DiagnosticsGroup(s)
-
-            SectionTitle(stringResource(R.string.set_about))
-            Group {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                    IconBadge(Icons.Outlined.Lock, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.set_privacy), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                }
-            }
-            Text(stringResource(R.string.app_name) + " " + com.printrev.app.BuildConfig.VERSION_NAME, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = TextAlign.Center)
         }
     }
 }

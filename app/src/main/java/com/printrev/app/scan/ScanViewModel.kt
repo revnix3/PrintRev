@@ -67,6 +67,8 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Looks for the scanner of the selected printer. Without [force], only when never checked or a minute has passed. */
     fun detect(force: Boolean = false) {
         val p = printer() ?: return
+        // A cable printer has no network address to look for a scanner at (scan over USB isn't supported yet).
+        if (p.isUsb) return
         if (_checking.value) return
         if (!force && (p.scanner != null || System.currentTimeMillis() - p.scannerCheckedAt < 60_000)) return
         val host = try { URI(p.uri).host?.trim('[', ']') } catch (_: Exception) { null } ?: return
@@ -106,7 +108,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                     val img = Scanners.open(info).scan(s)
                     ScanImages.saveScanned(getApplication(), img.bytes, img.dpi, s.color)
                 }
-                c.scans.update { st -> st.copy(pages = st.pages + page.copy(side = nextSideFor(st))) }
+                addPage(page)
             } catch (e: ScanException) {
                 com.printrev.core.Diag.error("scan", "scan failed (${e.key})", e)
                 say("err_scan_" + e.key, e.message)
@@ -130,7 +132,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             for (u in uris) {
                 try {
                     val page = withContext(Dispatchers.IO) { ScanImages.importImage(getApplication(), u, source) }
-                    c.scans.update { st -> st.copy(pages = st.pages + page.copy(side = nextSideFor(st))) }
+                    addPage(page)
                 } catch (e: Throwable) { failed++ }
             }
             _work.value = null
@@ -138,25 +140,117 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun rotate(id: String) = c.scans.update { st -> st.copy(pages = st.pages.map { if (it.id == id) it.copy(rotation = (it.rotation + 90) % 360) else it }) }
+    /** One filter for every page of the stack, and for the pages still to come. */
+    fun setFilter(f: com.printrev.core.scan.DocFilter) {
+        c.scans.update { st -> st.copy(filter = f, pages = st.pages.map { it.copy(filter = f) }) }
+        autoSavePdf()
+    }
 
-    fun move(id: String, delta: Int) = c.scans.update { st ->
-        val i = st.pages.indexOfFirst { it.id == id }
-        val j = i + delta
-        if (i < 0 || j !in st.pages.indices) st else st.copy(pages = st.pages.toMutableList().apply { add(j, removeAt(i)) })
+    fun rotate(id: String) {
+        c.scans.update { st -> st.copy(pages = st.pages.map { if (it.id == id) it.copy(rotation = (it.rotation + 90) % 360) else it }) }
+        autoSavePdf()
+    }
+
+    fun move(id: String, delta: Int) {
+        c.scans.update { st ->
+            val i = st.pages.indexOfFirst { it.id == id }
+            val j = i + delta
+            if (i < 0 || j !in st.pages.indices) st else st.copy(pages = st.pages.toMutableList().apply { add(j, removeAt(i)) })
+        }
+        autoSavePdf()
     }
 
     fun remove(id: String) {
         val page = c.scans.value.pages.firstOrNull { it.id == id } ?: return
         c.scans.update { st -> st.copy(pages = st.pages.filterNot { it.id == id }) }
         ScanImages.delete(page)
+        autoSavePdf()
     }
 
+    /** Empties the stack. A file already auto-saved stays in its folder; the next scan starts a new one. */
     fun clear() {
         val pages = c.scans.value.pages
-        c.scans.update { it.copy(pages = emptyList()) }
+        c.scans.update { it.copy(pages = emptyList(), autoSaveDocUri = null) }
         pages.forEach { ScanImages.delete(it) }
     }
+
+    // ---------------- adding pages and auto-save ----------------
+
+    private suspend fun addPage(page: ScanPage) {
+        val st = c.scans.update { st -> st.copy(pages = st.pages + page.copy(side = nextSideFor(st), filter = st.filter)) }
+        val cfg = c.settings.value.scanAutoSave
+        if (!cfg.enabled) return
+        try {
+            withContext(Dispatchers.IO) {
+                if (cfg.format == com.printrev.core.model.AutoSaveFormat.JPEG) ScanAutoSaver.saveJpeg(getApplication(), cfg, page, st.pages.size)
+                else savePdfNow()
+            }
+        } catch (e: Exception) {
+            com.printrev.core.Diag.error("scan", "auto-save failed", e)
+            say("err_autosave", e.message)
+        }
+    }
+
+    private var autoSaveJob: kotlinx.coroutines.Job? = null
+
+    /** PDF auto-save after a page was turned, moved or removed (a newer change replaces a pending one). */
+    private fun autoSavePdf() {
+        val cfg = c.settings.value.scanAutoSave
+        if (!cfg.enabled || cfg.format != com.printrev.core.model.AutoSaveFormat.PDF || c.scans.value.autoSaveDocUri == null) return
+        autoSaveJob?.cancel()
+        autoSaveJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(800)
+            try { savePdfNow() } catch (e: Exception) { withContext(Dispatchers.Main) { say("err_autosave", e.message) } }
+        }
+    }
+
+    private fun savePdfNow() {
+        val st = c.scans.value
+        if (st.pages.isEmpty()) return
+        val uri = ScanAutoSaver.savePdf(getApplication(), c.settings.value.scanAutoSave, st)
+        if (uri != st.autoSaveDocUri) c.scans.update { it.copy(autoSaveDocUri = uri) }
+    }
+
+    // ---------------- camera document scan ----------------
+
+    private val _capture = MutableStateFlow<DocCapture?>(null)
+    /** A camera photo waiting for its corners to be checked. */
+    val capture: StateFlow<DocCapture?> get() = _capture
+
+    /** A photo from the camera: find the page and open the corner editor. */
+    fun startDocCapture(uri: Uri) {
+        _work.value = ScanWork.IMPORTING
+        viewModelScope.launch {
+            try {
+                _capture.value = withContext(Dispatchers.Default) { DocScan.capture(getApplication(), uri) }
+            } catch (e: Throwable) {
+                com.printrev.core.Diag.error("scan", "camera capture", e)
+                say("err_import", "1")
+            } finally { _work.value = null }
+        }
+    }
+
+    fun setCaptureFilter(f: com.printrev.core.scan.DocFilter) { _capture.value = _capture.value?.copy(filter = f) }
+
+    /** Keeps the photo: straightened with [quad] and cleaned with its filter, it joins the stack. */
+    fun finishDocCapture(quad: com.printrev.core.scan.Quad) {
+        val cap = _capture.value ?: return
+        _capture.value = null
+        _work.value = ScanWork.IMPORTING
+        viewModelScope.launch {
+            try {
+                val page = withContext(Dispatchers.Default) { DocScan.finish(getApplication(), cap, quad, cap.filter) }
+                addPage(page)
+            } catch (e: OutOfMemoryError) {
+                say("err_scan_memory")
+            } catch (e: Throwable) {
+                com.printrev.core.Diag.error("scan", "straighten", e)
+                say("err_import", "1")
+            } finally { _work.value = null }
+        }
+    }
+
+    fun cancelDocCapture() { _capture.value?.let { DocScan.discard(it) }; _capture.value = null }
 
     fun defaultFileName(): String = "Scan_" + SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.ROOT).format(Date()) + ".pdf"
 

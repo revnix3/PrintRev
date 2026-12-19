@@ -1,0 +1,31 @@
+{
+  "id": "canon-pixma-g3410",
+  "name": "Canon PIXMA G3410",
+  "match": ["G3010 series", "PIXMA G3410", "G3410 series"],
+  "status": "tested",
+  "print": {
+    "works": true,
+    "borderless": "photo-paper"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "FORWARD",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "wsd",
+    "works": true
+  },
+  "ink": {
+    "system": "Canon GI-490",
+    "blackYieldPages": 6000,
+    "colorYieldPages": 7000
+  },
+  "notes": {
+    "en": "Shows up as \"G3010 series\". Two-sided by hand only. Borderless only on photo paper. The scanner answers over WSD.",
+    "ar": "تظهر باسم \"G3010 series\". الوجهان يدوياً فقط. بلا حواف على ورق الصور فقط. الماسح يجيب عبر WSD."
+  },
+  "reports": [],
+  "testedVersion": "0.7.0"
+}

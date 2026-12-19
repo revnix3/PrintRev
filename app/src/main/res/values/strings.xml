@@ -436,6 +436,17 @@
     <string name="set_dynamic_color_sub">Use your phone\'s Material You colours instead of the palette</string>
     <string name="set_pure_black">Pure black in dark mode</string>
     <string name="set_pure_black_sub">Saves battery on OLED screens</string>
+    <string name="set_font">Font</string>
+    <string name="font_group_formal">Formal</string>
+    <string name="font_group_casual">Casual</string>
+    <string name="font_sample" translatable="false">أبجد Aa</string>
+    <string name="font_plex">Plex</string>
+    <string name="font_naskh">Naskh</string>
+    <string name="font_tajawal">Tajawal</string>
+    <string name="font_lemonada">Lemonada</string>
+    <string name="font_marhey">Marhey</string>
+    <string name="set_leaves">Drawing in the background</string>
+    <string name="set_leaves_sub">Faint feathers, seeds or leaves in the colour of the palette</string>
     <string name="set_corners">Corners</string>
     <string name="corners_round">Round</string>
     <string name="corners_soft">Soft</string>
@@ -497,7 +508,7 @@
     <string name="ed_undo">Undo</string>
     <string name="ed_crop">Crop</string>
     <string name="ed_turn">Turn</string>
-    <string name="ed_adjust">Light</string>
+    <string name="ed_adjust">Adjust</string>
     <string name="ed_text">Text</string>
     <string name="ed_draw">Draw</string>
     <string name="ed_page">Page %1$d of %2$d</string>
@@ -521,7 +532,7 @@
     <string name="ed_text_size">Size</string>
     <string name="ed_text_hint">Tap the picture to move the selected text there.</string>
     <string name="ed_pen_width">Pen width</string>
-    <string name="ed_draw_hint">Draw with your finger. The yellow pen is see-through, like a highlighter.</string>
+    <string name="ed_draw_hint">Draw with your finger, or pick a shape and drag from corner to corner.</string>
     <string name="ed_discard_title">Leave without saving?</string>
     <string name="ed_discard_sub">Your changes to this page will be lost.</string>
     <string name="ed_discard">Leave</string>
@@ -548,4 +559,119 @@
     <string name="cal_load">Load</string>
     <string name="cal_chart_name">Colour calibration chart</string>
     <string name="msg_cal_chart_sent">Chart sent to the printer</string>
+    <string name="ink_black">Black</string>
+    <string name="ink_photo_black">Photo black</string>
+    <string name="ink_cyan">Cyan</string>
+    <string name="ink_magenta">Magenta</string>
+    <string name="ink_yellow">Yellow</string>
+    <string name="ink_tricolor">Colour</string>
+    <string name="ink_percent">%1$d%%</string>
+    <string name="ink_not_reported">This printer does not send ink levels. Tap the button after filling the tanks, and the app will estimate what is left from the pages you print.</string>
+    <string name="ink_refilled_now">I just filled the tanks</string>
+    <string name="msg_ink_refilled_saved">Saved. The estimate starts from full.</string>
+    <string name="set_motif">Background drawing</string>
+    <string name="motif_auto">Match the palette</string>
+    <string name="motif_feathers">Crow feathers</string>
+    <string name="motif_dandelion">Dandelion</string>
+    <string name="motif_leaves">Autumn leaves</string>
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_ok">Got it</string>
+    <string-array name="whats_new_items">
+        <item>The whole app now takes a light tint of your colour, and the backdrop switches by itself between crow feathers, dandelions and leaves to suit it.</item>
+        <item>Ink tanks: photograph your tanks (one photo or several) and the app reads each level, then counts what you print against it. Tell it which tank you refilled.</item>
+        <item>Cost of a sheet from your ink and paper prices, for black or colour, one or two sides.</item>
+        <item>Scanner filters: clean paper, vivid, grey, black and white.</item>
+        <item>A stronger editor: straighten, shadows and highlights, sharpen, paper filters, highlighter, arrows and boxes, text styles, redo, and hold to compare.</item>
+        <item>Ready-made pages get their own line colour, weight and pattern, plus a title, a note, page numbers, your logo and your signature.</item>
+        <item>Tools sit in square groups that open in place, and Settings are sorted into tabs.</item>
+        <item>Five fonts, a side rail on tablets, and the Print button in thumb reach.</item>
+    </string-array>
+    <string name="set_tab_look">Look</string>
+    <string name="set_tab_print">Printing</string>
+    <string name="set_tab_cost">Cost</string>
+    <string name="set_tab_scan">Scanning</string>
+    <string name="set_tab_general">General</string>
+    <string name="set_paper_cost">Paper</string>
+    <string name="set_paper_ream_price">Price of a ream</string>
+    <string name="set_paper_ream_sheets">Sheets in a ream</string>
+    <string name="cost_per_sheet">Cost of one sheet</string>
+    <string name="cost_mono_one">Black, one side</string>
+    <string name="cost_color_one">Colour, one side</string>
+    <string name="cost_mono_two">Black, both sides</string>
+    <string name="cost_color_two">Colour, both sides</string>
+    <string name="cost_per_sheet_sub">Paper plus ink for an ordinary page (about 5% of the sheet covered by each ink). Photos and dark pages use more ink.</string>
+    <string name="cost_fill_prices">Fill in the ink and paper prices above to see what each sheet costs.</string>
+    <string name="toolgrp_duplex">Two-sided</string>
+    <string name="toolgrp_duplex_sub">Guide and flip test</string>
+    <string name="toolgrp_color">Colour and ink</string>
+    <string name="toolgrp_color_sub">Calibration, tanks, nozzles</string>
+    <string name="toolgrp_pages">Ready pages</string>
+    <string name="toolgrp_pages_sub">Templates and ruler</string>
+    <string name="tool_ink_tanks">Ink tanks</string>
+    <string name="tool_ink_tanks_sub">Photograph the tanks, log refills</string>
+    <string name="ink_estimate_note2">Estimated from the last refill or photo, minus what each job used. Check the tanks by eye to be sure.</string>
+    <string name="tanks_no_printer">Add a printer first.</string>
+    <string name="tanks_sensors">From the printer\'s sensors</string>
+    <string name="tanks_sensors_sub">This printer reports its own ink levels; they are the most reliable figure.</string>
+    <string name="tanks_estimate">Estimated levels</string>
+    <string name="tanks_estimate_also">The app\'s own estimate</string>
+    <string name="tanks_src_refill">Filled on %1$s</string>
+    <string name="tanks_src_photo">Measured from a photo on %1$s</string>
+    <string name="tanks_src_manual">Set by hand on %1$s</string>
+    <string name="tanks_unknown">Not known yet: mark a refill or measure a photo.</string>
+    <string name="tanks_refilled_this">I filled this one</string>
+    <string name="tanks_set_by_hand">Set by hand</string>
+    <string name="tanks_save_level">Save %1$d%%</string>
+    <string name="tanks_photo">Measure from a photo</string>
+    <string name="tanks_photo_sub">Photograph the tank windows straight on, in good light. Tanks that sit apart can each have their own photo.</string>
+    <string name="tanks_take_photo">Take photo</string>
+    <string name="tanks_pick_photo">From gallery</string>
+    <string name="tanks_how_counted">After each reading the app subtracts what every job used, measured from its own pages: photos and dark pages count for more than text, and greyscale uses black only.</string>
+    <string name="tanks_measure_title">Measure the tanks</string>
+    <string name="tanks_measure_hint">Pick the tank, then drag the box so its top and bottom sit on that tank\'s upper and lower limit lines. Drag the corner dot to resize, and the dashed line if the surface is off.</string>
+    <string name="tanks_found_level">%1$s: %2$d%%</string>
+    <string name="tanks_keep_this">Keep %1$s %2$d%%</string>
+    <string name="tanks_save_n">Save (%1$d)</string>
+    <string name="doc_f_magic">Vivid</string>
+    <string name="ed_redo">Redo</string>
+    <string name="ed_compare">Hold to compare with the original</string>
+    <string name="ed_straighten">Straighten</string>
+    <string name="ed_straighten_hint">Line the page up with the grid. The picture grows a little so no corner is left empty.</string>
+    <string name="ed_shadows">Shadows</string>
+    <string name="ed_highlights">Highlights</string>
+    <string name="ed_sharpen">Sharpen</string>
+    <string name="ed_vignette">Vignette</string>
+    <string name="ed_detail_hint">Sharpen helps blurry photos of text. Double tap a number to reset it.</string>
+    <string name="ed_filter_hint">The same paper filters as the scanner: whiter paper, darker text.</string>
+    <string name="ed_tab_light">Light</string>
+    <string name="ed_tab_color">Colour</string>
+    <string name="ed_tab_detail">Detail</string>
+    <string name="ed_tab_filter">Filters</string>
+    <string name="ed_pre_cool">Cool</string>
+    <string name="ed_pre_fade">Faded</string>
+    <string name="ed_font_sans">Plain</string>
+    <string name="ed_font_serif">Book</string>
+    <string name="ed_font_mono">Typewriter</string>
+    <string name="ed_bold">Bold</string>
+    <string name="ed_text_box">Label</string>
+    <string name="ed_mark_pen">Pen</string>
+    <string name="ed_mark_marker">Highlighter</string>
+    <string name="ed_mark_line">Line</string>
+    <string name="ed_mark_arrow">Arrow</string>
+    <string name="ed_mark_rect">Box</string>
+    <string name="ed_mark_oval">Circle</string>
+    <string name="tpl_look">Look</string>
+    <string name="tpl_w_thin">Thin</string>
+    <string name="tpl_w_normal">Normal</string>
+    <string name="tpl_w_bold">Bold</string>
+    <string name="tpl_ls_solid">Solid</string>
+    <string name="tpl_ls_dashed">Dashed</string>
+    <string name="tpl_ls_dotted">Dotted</string>
+    <string name="tpl_extras">Text, logo and signature</string>
+    <string name="tpl_header">Title at the top</string>
+    <string name="tpl_footer">Note at the bottom</string>
+    <string name="tpl_page_numbers">Page numbers</string>
+    <string name="tpl_logo">Logo</string>
+    <string name="tpl_signature">Signature</string>
+    <string name="tpl_extras_note">Each kind of page remembers its own look. A logo or signature on a white or see-through background prints cleanest.</string>
 </resources>

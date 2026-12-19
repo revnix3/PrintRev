@@ -123,6 +123,7 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
     val preview by vm.preview.collectAsStateWithLifecycle()
     val info by vm.previewInfo.collectAsStateWithLifecycle()
     var savePreset by remember { mutableStateOf(false) }
+    var pickPages by remember { mutableStateOf(false) }
     var placing by remember { mutableStateOf(false) }
     var open by rememberSaveable { mutableStateOf(setOf<String>()) }
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
@@ -186,6 +187,7 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
                 }
             }
             info?.let { Note(stringResource(R.string.preview_info, it.sides, it.sheets)) }
+            info?.ink?.let { ink -> Note(stringResource(R.string.ink_cost_line, formatMoney(ink.total), info?.currency.orEmpty(), formatMoney(ink.black), formatMoney(ink.color))) }
 
             // Who these settings are for.
             Group {
@@ -289,6 +291,10 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
                     placeholder = { Text("1-3, 5, 8-") }, isError = !rangeOk, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text(stringResource(if (rangeOk) R.string.page_range_help else R.string.page_range_bad)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
+                val pickable = item?.pageCount
+                if (pickable != null && pickable in 2..PAGE_PICKER_MAX) {
+                    OutlinedButton(onClick = { pickPages = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pick_pages_button, pickable)) }
+                }
                 Choice(stringResource(R.string.page_subset), s.pageSubset, PageSubset.entries, { stringResource(when (it) { PageSubset.ALL -> R.string.subset_all; PageSubset.ODD -> R.string.subset_odd; PageSubset.EVEN -> R.string.subset_even }) }) { s = s.copy(pageSubset = it) }
                 SwitchRow(stringResource(R.string.reverse_order), s.reverseOrder) { s = s.copy(reverseOrder = it) }
             }
@@ -381,6 +387,10 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
     if (placing) PlacementEditor(s, preview, onChange = { s = it }, onDone = { placing = false })
     }
 
+    val pickerPages = item?.pageCount
+    if (pickPages && pickerPages != null) {
+        PagePickerDialog(s.pageRange, pickerPages, onDone = { r -> s = s.copy(pageRange = r); pickPages = false }, onDismiss = { pickPages = false })
+    }
     if (savePreset) {
         var name by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { savePreset = false }, title = { Text(stringResource(R.string.save_as_preset)) },
@@ -420,3 +430,7 @@ fun layoutLabel(l: SpecialLayout): Int = when (l) {
     SpecialLayout.PHOTO_GRID -> R.string.ly_photogrid
     SpecialLayout.AUTO_PACK -> R.string.ly_autopack
 }
+
+/** Whole numbers for large amounts (dinars), two decimals for small ones (dollars). */
+internal fun formatMoney(v: Double): String =
+    if (v >= 100) "%,d".format(java.util.Locale.ROOT, Math.round(v)) else "%.2f".format(java.util.Locale.ROOT, v)

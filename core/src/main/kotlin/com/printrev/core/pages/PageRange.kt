@@ -42,6 +42,32 @@ object PageRange {
         return result
     }
 
+    /**
+     * The reverse of [parse]: 0-based pages to the shortest text, "1-3,7,9-". Empty text when every page
+     * is chosen, so the job prints "all pages" exactly as before. Duplicates are dropped and order sorted.
+     */
+    fun format(pages: Collection<Int>, pageCount: Int): String {
+        val sorted = pages.filter { it in 0 until pageCount }.toSortedSet().toList()
+        if (sorted.size == pageCount) return ""
+        if (sorted.isEmpty()) return ""
+        val parts = mutableListOf<String>()
+        var start = sorted[0]
+        var prev = start
+        fun flush() {
+            parts += when {
+                start == prev -> "${start + 1}"
+                else -> "${start + 1}-${prev + 1}"
+            }
+        }
+        for (i in 1 until sorted.size) {
+            val p = sorted[i]
+            if (p == prev + 1) { prev = p; continue }
+            flush(); start = p; prev = p
+        }
+        flush()
+        return parts.joinToString(",")
+    }
+
     fun isValid(text: String, pageCount: Int): Boolean = try { parse(text, pageCount); true } catch (e: PageRangeException) { false }
 
     /** Range, then odd/even subset (by printed position, 1-based), then optional reverse. */

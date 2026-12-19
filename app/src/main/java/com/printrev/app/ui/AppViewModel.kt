@@ -63,6 +63,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Lets other screens (the scan tab) show a message in the shared snackbar. */
     fun notify(m: UiMessage) { _message.value = m }
 
+    /** Where a tile, the widget or a notification asked the app to go (see AppActions); the UI consumes it. */
+    private val _pendingAction = MutableStateFlow<String?>(null)
+    val pendingAction: StateFlow<String?> get() = _pendingAction
+    fun requestAction(a: String) { _pendingAction.value = a }
+    fun consumeAction() { _pendingAction.value = null }
+
     // ---------------- printers ----------------
 
     fun startDiscovery() = c.discovery.start()
@@ -70,6 +76,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun currentPrinter(): SavedPrinter? = c.engine.printer(c.queue.value.printerId)
     fun currentCaps(): PrinterCapabilities? = currentPrinter()?.capabilities
+    val knownPrinters: List<com.printrev.core.printers.PrinterProfile> get() = c.printerDb.profiles
+    fun matchedProfile(p: SavedPrinter? = currentPrinter()): com.printrev.core.printers.PrinterProfile? =
+        com.printrev.app.data.AssetPrinterDb.match(c.printerDb, p)
+
+    fun applyPrinterYields(profile: com.printrev.core.printers.PrinterProfile) {
+        val ink = profile.ink ?: return
+        c.settings.update {
+            it.copy(inkPrices = it.inkPrices.copy(blackYieldPages = ink.blackYieldPages, colorYieldPages = ink.colorYieldPages))
+        }
+        say("ink_yields_applied")
+    }
 
     /** Adds a printer from a discovered record or a typed address, then reads what it can do. */
     fun addPrinter(name: String, uriText: String) {
@@ -96,8 +113,74 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectPrinter(id: String) {
-        c.queue.update { it.copy(printerId = id) }
+        // A printer with its own starting settings brings them along (paper, type, quality...).
+        val own = c.settings.value.printers.firstOrNull { it.id == id }?.defaultSettings
+        c.queue.update { it.copy(printerId = id, batchSettings = own ?: it.batchSettings) }
         c.settings.update { it.copy(defaultPrinterId = id) }
+    }
+
+    /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
+    /** The user just filled the tanks: the ink estimate starts again from full. */
+    fun markInkRefilled(printerId: String) {
+        setTankLevels(printerId, com.printrev.core.model.Tank.entries.associateWith { 1f }, com.printrev.core.model.TankSource.REFILL)
+        say("ink_refilled_saved")
+    }
+
+    /** Records known levels (0..1) for some tanks of a printer; the estimate counts printing from now. */
+    fun setTankLevels(printerId: String, levels: Map<com.printrev.core.model.Tank, Float>, source: com.printrev.core.model.TankSource) {
+        val now = System.currentTimeMillis()
+        val add = levels.map { (t, v) -> com.printrev.core.model.TankReading(t, v.coerceIn(0f, 1f), now, source) }
+        c.settings.update { st -> st.copy(printers = st.printers.map { p ->
+            if (p.id != printerId) p
+            // Keep only the newest reading per tank: older ones no longer matter to the estimate.
+            else p.copy(tankReadings = (p.tankReadings.filter { r -> r.tank !in levels.keys } + add))
+        }) }
+    }
+
+    fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
+        // Per-job choices are not part of a printer's profile.
+        val clean = s?.copy(copies = 1, pageRange = "", pageSubset = com.printrev.core.model.PageSubset.ALL, reverseOrder = false,
+            placeZoom = 1.0, placeOffsetXmm = 0.0, placeOffsetYmm = 0.0, watermarkText = null)?.normalized()
+        c.settings.update { st -> st.copy(printers = st.printers.map { if (it.id == printerId) it.copy(defaultSettings = clean) else it }) }
+        say(if (clean == null) "printer_defaults_cleared" else "printer_defaults_saved")
+    }
+
+    // ---------------- USB cable ----------------
+
+    private val _usb = MutableStateFlow<List<com.printrev.app.usb.UsbPrinter>>(emptyList())
+    /** IPP-over-USB printers on the cable right now. */
+    val usb: StateFlow<List<com.printrev.app.usb.UsbPrinter>> get() = _usb
+
+    fun scanUsb() { _usb.value = com.printrev.app.usb.UsbPrinters.list(getApplication()) }
+
+    /** A printer was just plugged in: show it on the Printers tab. */
+    fun usbAttached() {
+        scanUsb()
+        requestAction(ACTION_OPEN_PRINTERS)
+    }
+
+    /** Saves a USB printer (asking Android for permission first when needed) and reads what it can do. */
+    fun addUsbPrinter(p: com.printrev.app.usb.UsbPrinter) {
+        val app = getApplication<Application>()
+        com.printrev.app.usb.UsbPrinters.withPermission(app, p) { granted ->
+            if (!granted) { say("err_usb_permission"); return@withPermission }
+            val existing = c.settings.value.printers.firstOrNull { it.uri == p.uri }
+            val saved = existing ?: SavedPrinter(UUID.randomUUID().toString(), p.name, p.uri)
+            if (existing == null) c.settings.update { s -> s.copy(printers = s.printers + saved, defaultPrinterId = s.defaultPrinterId ?: saved.id) }
+            c.queue.update { it.copy(printerId = saved.id) }
+            refresh(saved)
+        }
+    }
+
+    // ---------------- maintenance ----------------
+
+    /** Prints the nozzle-check page (lightly: plain paper, draft) and remembers when, for the reminder. */
+    fun printNozzleCheck() {
+        if (currentPrinter() == null) { say("err_no_printer"); return }
+        addTestPage(TestPages.NOZZLE, settings = PrintSettings(media = PaperSizes.A4, mediaType = MediaTypes.PLAIN,
+            quality = com.printrev.core.model.PrintQuality.NORMAL, scaleMode = com.printrev.core.model.ScaleMode.ACTUAL_SIZE))
+        c.settings.update { it.copy(lastMaintenancePrint = System.currentTimeMillis()) }
+        say("nozzle_sent")
     }
 
     fun removePrinter(id: String) {
@@ -156,12 +239,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             settings = settings ?: PrintSettings(media = PaperSizes.A4, mediaType = MediaTypes.PLAIN, scaleMode = com.printrev.core.model.ScaleMode.ACTUAL_SIZE),
             addedAt = System.currentTimeMillis())
         c.queue.update { it.copy(items = it.items + item) }
-        PrintWorker.startQueue(getApplication())
+        PrintWorker.startOne(getApplication(), item.id)
     }
 
     /** Queues [pages] sheets of a writing/drawing template, printed at actual size so the spacing is exact. */
-    fun addTemplate(kind: String, paper: com.printrev.core.model.MediaSize, spacingMm: Double, pages: Int, rtl: Boolean) {
-        val args = "w=${paper.widthMm}&h=${paper.heightMm}&sp=$spacingMm&n=$pages&rtl=${if (rtl) 1 else 0}"
+    fun addTemplate(kind: String, paper: com.printrev.core.model.MediaSize, spacingMm: Double, pages: Int, rtl: Boolean,
+                    style: com.printrev.core.model.TemplateStyle = com.printrev.core.model.TemplateStyle()) {
+        val args = "w=${paper.widthMm}&h=${paper.heightMm}&sp=$spacingMm&n=$pages&rtl=${if (rtl) 1 else 0}" +
+            style.toQuery { Uri.encode(it) }
         val name = getApplication<Application>().getString(com.printrev.app.R.string.tpl_queue_name, templateLabel(kind), pages)
         val item = QueueItem(UUID.randomUUID().toString(), TestPages.uri(kind, args), name, "application/x-printrev-test", SourceKind.TEST_PAGE,
             pageCount = pages,
@@ -172,8 +257,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         say("template_added")
     }
 
+    /** Remembers the look of one kind of ready-made page. */
+    fun setTemplateStyle(kind: String, style: com.printrev.core.model.TemplateStyle) {
+        c.settings.update { it.copy(templateStyles = it.templateStyles + (kind to style)) }
+    }
+
+    /** Copies a picked logo or signature into the app (shrunk, as PNG) and returns its file:// address. */
+    suspend fun keepTemplateImage(src: Uri, name: String): String? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val bmp = com.printrev.app.render.CalChart.loadPhoto(app, src, 900) ?: return@withContext null
+        val dir = java.io.File(app.filesDir, "template_assets").apply { mkdirs() }
+        val f = java.io.File(dir, "${name}_${System.currentTimeMillis()}.png")
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        Uri.fromFile(f).toString()
+    }
+
     private fun templateLabel(kind: String): String = getApplication<Application>().getString(when (kind) {
         com.printrev.app.render.Templates.LINED -> com.printrev.app.R.string.tpl_lined
+        com.printrev.app.render.Templates.CHECKLIST -> com.printrev.app.R.string.tpl_checklist
+        com.printrev.app.render.Templates.WEEKLY -> com.printrev.app.R.string.tpl_weekly
+        com.printrev.app.render.Templates.HANDWRITING -> com.printrev.app.R.string.tpl_handwriting
         com.printrev.app.render.Templates.GRAPH -> com.printrev.app.R.string.tpl_graph
         com.printrev.app.render.Templates.DOTS -> com.printrev.app.R.string.tpl_dots
         com.printrev.app.render.Templates.ISOMETRIC -> com.printrev.app.R.string.tpl_iso
@@ -186,6 +290,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         TestPages.RULER -> com.printrev.app.R.string.testname_ruler
         TestPages.COLOR_CHECK -> com.printrev.app.R.string.testname_color
         TestPages.RING -> com.printrev.app.R.string.testname_ring
+        TestPages.NOZZLE -> com.printrev.app.R.string.testname_nozzle
+        TestPages.CAM_CAL -> com.printrev.app.R.string.testname_camcal
         else -> com.printrev.app.R.string.testname_other
     })
 
@@ -372,6 +478,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     raster.close()
                     ensureActive()
                     _preview.value = bmp
+                    // Rough ink cost: the first side's coverage, times every side that will print.
+                    val rawPrices = c.settings.value.inkPrices
+                    val prices = if (rawPrices.blackYieldPages == 6000 && rawPrices.colorYieldPages == 7000) {
+                        matchedProfile()?.applyYields(rawPrices) ?: rawPrices
+                    } else rawPrices
+                    if (prices.isSet) {
+                        val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+                        val est = com.printrev.core.ink.InkCost.estimate(com.printrev.core.ink.InkCost.coverage(px), sides * s.copies, prices,
+                            s.colorMode == com.printrev.core.model.ColorMode.MONOCHROME)
+                        _previewInfo.value = _previewInfo.value?.copy(ink = est, currency = prices.currency)
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -436,7 +553,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun paperPath(): PaperPathProfile = c.settings.value.paperPathFor(c.duplex.value.printerId ?: currentPrinter()?.id ?: "default")
+    fun paperPath(): PaperPathProfile {
+        val p = c.engine.printer(c.duplex.value.printerId) ?: currentPrinter()
+        val id = c.duplex.value.printerId ?: p?.id ?: "default"
+        val known = com.printrev.app.data.AssetPrinterDb.match(c.printerDb, p)?.paperPath(id)
+        return c.settings.value.paperPathFor(id, known)
+    }
 
     fun duplexPrintFronts() {
         c.duplex.update { it.copy(phase = DuplexSession.PHASE_READY, error = null) }
@@ -575,6 +697,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         say("cal_chart_sent")
     }
 
+    /** Queues the 24-patch camera calibration target at 1:1 physical size (without any profile on top). */
+    fun printCameraCalTarget(mediaType: String, quality: com.printrev.core.model.PrintQuality) {
+        addTestPage(
+            TestPages.CAM_CAL,
+            settings = PrintSettings(media = PaperSizes.A4, mediaType = mediaType, quality = quality, scaleMode = com.printrev.core.model.ScaleMode.ACTUAL_SIZE),
+        )
+        PrintWorker.startQueue(getApplication())
+        say("camcal_sent")
+    }
+
     fun deleteProfile(id: String) = c.settings.update { s -> s.copy(colorProfiles = s.colorProfiles.filterNot { it.id == id }) }
     fun cancelRing() { _ring.value = RingState() }
 
@@ -585,10 +717,98 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         c.queue.update { it.copy(items = it.items + item) }
         say("added_to_queue")
     }
+
+    // ---------------- quick note & settings backup ----------------
+
+    /** Formats a quick typed/pasted note (or checklist) and adds it straight to the queue. */
+    fun addQuickNote(title: String, body: String, asChecklist: Boolean) {
+        val app = getApplication<Application>()
+        val cleanTitle = title.trim()
+        val cleanBody = body.trim()
+        if (cleanTitle.isEmpty() && cleanBody.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            val html = buildString {
+                append("<html><body>")
+                if (cleanTitle.isNotEmpty()) append("<h2><b>").append(esc(cleanTitle)).append("</b></h2>")
+                val lines = cleanBody.lines()
+                for (line in lines) {
+                    val t = line.trim()
+                    if (t.isEmpty()) append("<br/>")
+                    else if (asChecklist) append("<p>&#9744; ").append(esc(t.removePrefix("- ").removePrefix("* "))).append("</p>")
+                    else append("<p>").append(esc(line)).append("</p>")
+                }
+                append("</body></html>")
+            }
+            val dir = java.io.File(app.filesDir, "queue_files").apply { mkdirs() }
+            val f = java.io.File(dir, "${System.currentTimeMillis()}_note.html").apply { writeText(html) }
+            val uri = Uri.fromFile(f)
+            val pages = runCatching { Documents.open(app, uri, SourceKind.TEXT, "text/html").use { it.pageCount } }.getOrDefault(1)
+            val label = cleanTitle.ifEmpty {
+                cleanBody.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(36)
+                    ?: app.getString(com.printrev.app.R.string.qnote_default_name)
+            }
+            val item = QueueItem(
+                id = UUID.randomUUID().toString(),
+                uri = uri.toString(),
+                displayName = label,
+                mimeType = "text/html",
+                kind = SourceKind.TEXT,
+                pageCount = pages,
+                addedAt = System.currentTimeMillis(),
+            )
+            c.queue.update { it.copy(items = it.items + item) }
+            withContext(Dispatchers.Main) { say("note_added") }
+        }
+    }
+
+    fun exportBackup(dest: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val text = com.printrev.core.backup.SettingsBackup.export(
+                    settings = c.settings.value,
+                    trayCapacity = c.queue.value.trayCapacity,
+                    appVersion = com.printrev.app.BuildConfig.VERSION_NAME,
+                )
+                app.contentResolver.openOutputStream(dest)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    ?: throw IllegalStateException("cannot write")
+                withContext(Dispatchers.Main) { say("backup_saved") }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_cannot_open", e.message) }
+            }
+        }
+    }
+
+    fun importBackup(src: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val raw = app.contentResolver.openInputStream(src)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalArgumentException("empty")
+                val payload = com.printrev.core.backup.SettingsBackup.restore(raw)
+                c.settings.update { payload.settings }
+                c.queue.update { q ->
+                    q.copy(
+                        trayCapacity = payload.trayCapacity,
+                        printerId = q.printerId ?: payload.settings.defaultPrinterId ?: payload.settings.printers.firstOrNull()?.id,
+                    )
+                }
+                withContext(Dispatchers.Main) { say("backup_restored") }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) { say("err_backup_invalid") }
+            }
+        }
+    }
 }
 
 data class UiMessage(val key: String, val detail: String? = null)
-data class PreviewInfo(val sides: Int, val sheets: Int, val borderless: Boolean, val format: String)
+data class PreviewInfo(
+    val sides: Int, val sheets: Int, val borderless: Boolean, val format: String,
+    /** Rough ink cost of the whole job, when the user has entered ink prices. */
+    val ink: com.printrev.core.ink.InkEstimate? = null,
+    val currency: String = "",
+)
 data class RingState(
     val active: Boolean = false,
     val round: Int = 0,

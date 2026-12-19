@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +54,9 @@ import android.os.Build
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import com.printrev.core.model.CornerStyle
+import com.printrev.core.model.AppFont
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
 import com.printrev.core.model.ThemeMode
 import com.printrev.core.model.ThemePalette
 import com.printrev.core.model.ThemePrefs
@@ -75,32 +79,42 @@ private fun accentOf(p: ThemePalette) = when (p) {
     ThemePalette.GRAPHITE -> Accent(0xFF3A3A3D, 0xFFFFFFFF, 0xFFE3E2E6, 0xFF1A1B1E, 0xFFC7C6CA, 0xFF2F3033, 0xFF46464A, 0xFFE3E2E6)
 }
 
-private fun lightScheme(a: Accent) = lightColorScheme(
-    primary = Color(a.p), onPrimary = Color(a.onP), primaryContainer = Color(a.pc), onPrimaryContainer = Color(a.onPc),
-    secondary = Color(0xFF4A4640), onSecondary = Color.White, secondaryContainer = Color(0xFFE9E3D8), onSecondaryContainer = Color(0xFF1E1B16),
-    tertiary = Color(0xFF2F4A6D), onTertiary = Color.White, tertiaryContainer = Color(0xFFD5E3FF), onTertiaryContainer = Color(0xFF001C3A),
-    background = Color(0xFFF7F4EE), onBackground = Color(0xFF1C1B19),
-    surface = Color(0xFFF7F4EE), onSurface = Color(0xFF1C1B19),
-    surfaceVariant = Color(0xFFE8E2D8), onSurfaceVariant = Color(0xFF4B463F),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF2EEE7),
-    surfaceContainer = Color(0xFFEDE8E0), surfaceContainerHigh = Color(0xFFE7E2DA), surfaceContainerHighest = Color(0xFFE1DCD3),
-    outline = Color(0xFF7C766D), outlineVariant = Color(0xFFCDC6BB),
-    error = Color(0xFFBA1A1A), errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-)
+/** Mixes a little of the accent into a neutral, so the whole page takes the palette's colour, faintly. */
+private fun tint(neutral: Long, a: Long, amount: Float): Color = lerp(Color(neutral), Color(a), amount)
 
-private fun darkScheme(a: Accent, black: Boolean) = darkColorScheme(
-    primary = Color(a.pD), onPrimary = Color(a.onPD), primaryContainer = Color(a.pcD), onPrimaryContainer = Color(a.onPcD),
-    secondary = Color(0xFFCFC6B9), onSecondary = Color(0xFF353029), secondaryContainer = Color(0xFF3B3731), onSecondaryContainer = Color(0xFFE9E3D8),
-    tertiary = Color(0xFFA9C8F3), onTertiary = Color(0xFF0F3157), tertiaryContainer = Color(0xFF2B4670), onTertiaryContainer = Color(0xFFD5E3FF),
-    background = Color(if (black) 0xFF000000 else 0xFF141416), onBackground = Color(0xFFE7E2DA),
-    surface = Color(if (black) 0xFF000000 else 0xFF141416), onSurface = Color(0xFFE7E2DA),
-    surfaceVariant = Color(0xFF4B463F), onSurfaceVariant = Color(0xFFCDC6BB),
-    surfaceContainerLowest = Color(if (black) 0xFF000000 else 0xFF0E0E10), surfaceContainerLow = Color(if (black) 0xFF0B0B0C else 0xFF1B1B1D),
-    surfaceContainer = Color(if (black) 0xFF111112 else 0xFF1F1F22), surfaceContainerHigh = Color(if (black) 0xFF1A1A1C else 0xFF29292C),
-    surfaceContainerHighest = Color(if (black) 0xFF232326 else 0xFF343437),
-    outline = Color(0xFF969087), outlineVariant = Color(0xFF4B463F),
-    error = Color(0xFFFFB4AB), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-)
+private fun lightScheme(a: Accent): androidx.compose.material3.ColorScheme {
+    val t = { n: Long, k: Float -> tint(n, a.p, k) }
+    return lightColorScheme(
+        primary = Color(a.p), onPrimary = Color(a.onP), primaryContainer = Color(a.pc), onPrimaryContainer = Color(a.onPc),
+        secondary = Color(0xFF4A4640), onSecondary = Color.White, secondaryContainer = t(0xFFE9E3D8, 0.08f), onSecondaryContainer = Color(0xFF1E1B16),
+        tertiary = Color(0xFF2F4A6D), onTertiary = Color.White, tertiaryContainer = Color(0xFFD5E3FF), onTertiaryContainer = Color(0xFF001C3A),
+        background = t(0xFFF7F4EE, 0.045f), onBackground = Color(0xFF1C1B19),
+        surface = t(0xFFF7F4EE, 0.045f), onSurface = Color(0xFF1C1B19),
+        surfaceVariant = t(0xFFE8E2D8, 0.06f), onSurfaceVariant = Color(0xFF4B463F),
+        surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = t(0xFFF2EEE7, 0.05f),
+        surfaceContainer = t(0xFFEDE8E0, 0.06f), surfaceContainerHigh = t(0xFFE7E2DA, 0.07f), surfaceContainerHighest = t(0xFFE1DCD3, 0.08f),
+        outline = Color(0xFF7C766D), outlineVariant = t(0xFFCDC6BB, 0.08f),
+        error = Color(0xFFBA1A1A), errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
+    )
+}
+
+private fun darkScheme(a: Accent, black: Boolean): androidx.compose.material3.ColorScheme {
+    // Pure black stays pure black (it is there to save power); the raised surfaces still carry the hue.
+    val t = { n: Long, k: Float -> tint(n, a.pD, k) }
+    return darkColorScheme(
+        primary = Color(a.pD), onPrimary = Color(a.onPD), primaryContainer = Color(a.pcD), onPrimaryContainer = Color(a.onPcD),
+        secondary = Color(0xFFCFC6B9), onSecondary = Color(0xFF353029), secondaryContainer = t(0xFF3B3731, 0.08f), onSecondaryContainer = Color(0xFFE9E3D8),
+        tertiary = Color(0xFFA9C8F3), onTertiary = Color(0xFF0F3157), tertiaryContainer = Color(0xFF2B4670), onTertiaryContainer = Color(0xFFD5E3FF),
+        background = if (black) Color.Black else t(0xFF141416, 0.05f), onBackground = Color(0xFFE7E2DA),
+        surface = if (black) Color.Black else t(0xFF141416, 0.05f), onSurface = Color(0xFFE7E2DA),
+        surfaceVariant = t(0xFF4B463F, 0.06f), onSurfaceVariant = Color(0xFFCDC6BB),
+        surfaceContainerLowest = if (black) Color.Black else t(0xFF0E0E10, 0.04f), surfaceContainerLow = t(if (black) 0xFF0B0B0C else 0xFF1B1B1D, 0.05f),
+        surfaceContainer = t(if (black) 0xFF111112 else 0xFF1F1F22, 0.06f), surfaceContainerHigh = t(if (black) 0xFF1A1A1C else 0xFF29292C, 0.07f),
+        surfaceContainerHighest = t(if (black) 0xFF232326 else 0xFF343437, 0.08f),
+        outline = Color(0xFF969087), outlineVariant = t(0xFF4B463F, 0.08f),
+        error = Color(0xFFFFB4AB), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+    )
+}
 
 private fun shapesFor(c: CornerStyle): Shapes {
     val k = when (c) { CornerStyle.ROUND -> 1f; CornerStyle.SOFT -> 0.6f; CornerStyle.SHARP -> 0.25f }
@@ -117,17 +131,47 @@ val Plex = FontFamily(
     Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
-private val AppType = Typography().let { t ->
-    fun TextStyle.plex(weight: FontWeight, size: Int? = null, line: Int? = null) = copy(
-        fontFamily = Plex, fontWeight = weight,
-        fontSize = size?.sp ?: fontSize, lineHeight = line?.sp ?: lineHeight, letterSpacing = 0.sp,
+/** One variable font file, pinned to the three weights the app uses. */
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int) = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { w ->
+        Font(res, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    },
+)
+
+/** The bundled typefaces (all SIL Open Font License, see assets/licenses), subset to Arabic and Latin. */
+private class TypeFace(val family: FontFamily, val scale: Float = 1f, val leading: Float = 1f)
+
+private fun typeFaceOf(f: AppFont) = when (f) {
+    AppFont.PLEX -> TypeFace(Plex)
+    AppFont.NASKH -> TypeFace(variable(R.font.naskh_var), scale = 1.04f, leading = 1.1f)
+    AppFont.TAJAWAL -> TypeFace(FontFamily(
+        Font(R.font.tajawal_regular, FontWeight.Normal), Font(R.font.tajawal_medium, FontWeight.Medium), Font(R.font.tajawal_bold, FontWeight.Bold),
+    ), scale = 1.12f)
+    AppFont.LEMONADA -> TypeFace(variable(R.font.lemonada_var), scale = 0.9f, leading = 1.08f)
+    AppFont.MARHEY -> TypeFace(variable(R.font.marhey_var), scale = 0.98f, leading = 1.05f)
+}
+
+/** Family for showing a font's own name in the picker. */
+fun previewFamily(f: AppFont): FontFamily = typeFaceOf(f).family
+
+private val typeCache = HashMap<AppFont, Typography>()
+
+private fun typographyFor(f: AppFont): Typography = typeCache.getOrPut(f) {
+    val face = typeFaceOf(f)
+    val t = Typography()
+    fun TextStyle.set(weight: FontWeight, size: Int? = null, line: Int? = null) = copy(
+        fontFamily = face.family, fontWeight = weight,
+        fontSize = ((size?.toFloat() ?: fontSize.value) * face.scale).sp,
+        lineHeight = ((line?.toFloat() ?: lineHeight.value) * face.scale * face.leading).sp,
+        letterSpacing = 0.sp,
     )
     Typography(
-        displayLarge = t.displayLarge.plex(FontWeight.Bold), displayMedium = t.displayMedium.plex(FontWeight.Bold), displaySmall = t.displaySmall.plex(FontWeight.Bold),
-        headlineLarge = t.headlineLarge.plex(FontWeight.Bold, 30, 40), headlineMedium = t.headlineMedium.plex(FontWeight.Bold, 26, 36), headlineSmall = t.headlineSmall.plex(FontWeight.Bold, 22, 32),
-        titleLarge = t.titleLarge.plex(FontWeight.Bold, 20, 30), titleMedium = t.titleMedium.plex(FontWeight.Medium, 16, 24), titleSmall = t.titleSmall.plex(FontWeight.Medium, 14, 22),
-        bodyLarge = t.bodyLarge.plex(FontWeight.Normal, 16, 26), bodyMedium = t.bodyMedium.plex(FontWeight.Normal, 14, 22), bodySmall = t.bodySmall.plex(FontWeight.Normal, 12, 19),
-        labelLarge = t.labelLarge.plex(FontWeight.Medium, 14, 20), labelMedium = t.labelMedium.plex(FontWeight.Medium, 12, 18), labelSmall = t.labelSmall.plex(FontWeight.Medium, 11, 16),
+        displayLarge = t.displayLarge.set(FontWeight.Bold), displayMedium = t.displayMedium.set(FontWeight.Bold), displaySmall = t.displaySmall.set(FontWeight.Bold),
+        headlineLarge = t.headlineLarge.set(FontWeight.Bold, 30, 40), headlineMedium = t.headlineMedium.set(FontWeight.Bold, 26, 36), headlineSmall = t.headlineSmall.set(FontWeight.Bold, 22, 32),
+        titleLarge = t.titleLarge.set(FontWeight.Bold, 20, 30), titleMedium = t.titleMedium.set(FontWeight.Medium, 16, 24), titleSmall = t.titleSmall.set(FontWeight.Medium, 14, 22),
+        bodyLarge = t.bodyLarge.set(FontWeight.Normal, 16, 26), bodyMedium = t.bodyMedium.set(FontWeight.Normal, 14, 22), bodySmall = t.bodySmall.set(FontWeight.Normal, 12, 19),
+        labelLarge = t.labelLarge.set(FontWeight.Medium, 14, 20), labelMedium = t.labelMedium.set(FontWeight.Medium, 12, 18), labelSmall = t.labelSmall.set(FontWeight.Medium, 11, 16),
     )
 }
 
@@ -151,7 +195,7 @@ fun PrintRevTheme(prefs: ThemePrefs = ThemePrefs(), content: @Composable () -> U
             isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
         }
     }
-    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = AppType, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = typographyFor(prefs.font), content = content)
 }
 
 /**

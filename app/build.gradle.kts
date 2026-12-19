@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// Copies the community printer database (printers/*.json at repo root, excluding _template.json)
+// into generated assets so AssetPrinterDb reads them from assets/printers/ inside the APK.
+val genPrinterAssets = layout.buildDirectory.dir("generated/printerDbAssets")
+val syncPrinterDb = tasks.register<Sync>("syncPrinterDb") {
+    from(rootProject.layout.projectDirectory.dir("printers")) {
+        include("*.json")
+        exclude("_*")
+    }
+    into(genPrinterAssets.map { it.dir("printers") })
 }
 
 android {
@@ -13,9 +26,37 @@ android {
         applicationId = "com.printrev.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 10
+        versionName = "0.9.0"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    sourceSets {
+        getByName("main").assets.srcDir(genPrinterAssets)
+    }
+
+    // Release signing: from keystore.properties (on your PC) or from environment variables (GitHub Actions
+    // secrets). Neither is in the repository. Without them the release build falls back to the debug key,
+    // unless -Pprintrev.unsigned=true is passed (for F-Droid / reproducible builds).
+    val keyProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.isFile) f.inputStream().use { load(it) }
+    }
+    fun signingValue(prop: String, env: String): String? =
+        keyProps.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+    val storePath = signingValue("storeFile", "PRINTREV_KEYSTORE_FILE")
+    val hasReleaseKey = storePath != null && file(storePath).isFile
+    val unsignedRelease = (findProperty("printrev.unsigned") as String?)?.toBoolean() == true
+    signingConfigs {
+        if (hasReleaseKey) create("release") {
+            storeFile = file(storePath!!)
+            storePassword = signingValue("storePassword", "PRINTREV_KEYSTORE_PASSWORD")
+            keyAlias = signingValue("keyAlias", "PRINTREV_KEY_ALIAS")
+            keyPassword = signingValue("keyPassword", "PRINTREV_KEY_PASSWORD")
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
@@ -24,8 +65,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the local debug key so the APK installs directly. Use your own key for a store upload.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseKey -> signingConfigs.getByName("release")
+                unsignedRelease -> null
+                else -> signingConfigs.getByName("debug")
+            }
+            // No git commit id inside the APK: the same source gives the same bytes (reproducible builds).
+            vcsInfo { include = false }
         }
     }
     compileOptions {
@@ -64,8 +110,6 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 }
 
-// Run the pure-Kotlin unit tests (duplex, layout, IPP) every time the app is built.
-tasks.named("preBuild") { dependsOn(":core:test", ":ipp:test", ":scan:test") }
-
-
-
+// Sync the printer database and run pure-Kotlin unit tests every time the app is built.
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach { dependsOn(syncPrinterDb) }
+tasks.named("preBuild") { dependsOn(syncPrinterDb, ":core:test", ":ipp:test", ":scan:test") }

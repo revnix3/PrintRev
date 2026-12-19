@@ -1,0 +1,7 @@
+• Whole-app colour tint; feather, dandelion or leaf backdrop to match
+• Ink tanks read from photos, refills per tank
+• Sheet cost from ink and paper prices
+• Scanner filters
+• Editor: straighten, shadows, sharpen, filters, shapes, text styles, redo
+• Ready-made pages: colour, line style, title, logo, signature
+• Tools in square groups, Settings in tabs

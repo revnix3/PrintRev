@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_print">طباعة ملفات</string>
+    <string name="tile_scan">مسح مستند</string>
+    <string name="w_label">طابور PrintRev</string>
+    <string name="w_description">يعرض طابور الطباعة ويبدأ الطباعة أو المسح</string>
+    <string name="w_print">طباعة</string>
+    <string name="w_scan">مسح</string>
+    <string name="w_printing">تطبع الآن: %1$s</string>
+    <string name="w_empty">الطابور فارغ</string>
+    <string name="w_no_printer">لم تُختر طابعة</string>
+    <plurals name="w_needs_you">
+        <item quantity="zero">لا مهام تنتظرك</item>
+        <item quantity="one">مهمة واحدة تنتظرك</item>
+        <item quantity="two">مهمتان تنتظرانك</item>
+        <item quantity="few">%1$d مهام تنتظرك</item>
+        <item quantity="many">%1$d مهمة تنتظرك</item>
+        <item quantity="other">%1$d مهمة تنتظرك</item>
+    </plurals>
+    <plurals name="w_waiting">
+        <item quantity="zero">لا مهام في الانتظار</item>
+        <item quantity="one">مهمة واحدة في الانتظار</item>
+        <item quantity="two">مهمتان في الانتظار</item>
+        <item quantity="few">%1$d مهام في الانتظار</item>
+        <item quantity="many">%1$d مهمة في الانتظار</item>
+        <item quantity="other">%1$d مهمة في الانتظار</item>
+    </plurals>
+
+    <string name="ps_printer_name">%1$s (PrintRev)</string>
+    <string name="ps_queue_only">طابور PrintRev</string>
+    <string name="ps_queue_only_desc">يحفظ المهمة في PrintRev لتطبعها لاحقًا</string>
+    <string name="ps_err_no_data">لم يرسل التطبيق شيئًا للطباعة</string>
+    <string name="ps_err_copy">لم يستطع PrintRev استلام هذه المهمة</string>
+    <string name="ps_toast_printing">وصلت إلى PrintRev وتُطبع الآن</string>
+    <string name="ps_toast_queued">أُضيفت إلى طابور PrintRev</string>
+    <string name="ps_toast_duplex">أُضيفت إلى PrintRev: ستفتح خطوات الطباعة على الوجهين</string>
+
+    <string name="doc_title">حواف المستند</string>
+    <string name="doc_found">وُجدت الورقة. اسحب أي زاوية لتعديلها.</string>
+    <string name="doc_not_found">لم تُعرف حواف الورقة. اسحب الزوايا إلى أطراف الورقة، أو احتفظ بالصورة كاملة.</string>
+    <string name="doc_preview">معاينة</string>
+    <string name="doc_edit_corners">تعديل الزوايا</string>
+    <string name="doc_retake">إعادة التصوير</string>
+    <string name="doc_whole_photo">الصورة كاملة</string>
+    <string name="doc_keep">احتفظ</string>
+    <string name="doc_f_original">الأصل</string>
+    <string name="doc_f_document">مستند</string>
+    <string name="doc_f_gray">رمادي</string>
+    <string name="doc_f_bw">أبيض وأسود</string>
+
+    <string name="dx_flip_anim_1">١. خذ الرزمة كما خرجت</string>
+    <string name="dx_flip_anim_2">٢. اقلبها كصفحة كتاب</string>
+    <string name="dx_flip_anim_3">٣. أعدها إلى الدرج الخلفي والوجه الفارغ للأعلى</string>
+    <string name="dx_flip_anim_tap">المس للإيقاف المؤقت</string>
+    <string name="dx_flip_anim_paused">متوقف. المس للتشغيل</string>
+    <string name="dx_flip_blank">فارغ</string>
+    <string name="dx_flip_anim_desc">رسم متحرك: الرزمة المطبوعة تنقلب كصفحة كتاب وتعود إلى الدرج الخلفي</string>
+
+    <string name="pick_pages_button">اختيار الصفحات (%1$d)</string>
+    <string name="pick_pages_title">اختيار الصفحات</string>
+    <string name="pick_pages_none">لا شيء</string>
+    <string name="pick_pages_count">اخترت %1$d من %2$d صفحة</string>
+
+    <string name="ink_cost_line">الحبر: نحو %1$s %2$s (أسود %3$s، ألوان %4$s)</string>
+    <string name="set_ink_cost">كلفة الحبر</string>
+    <string name="set_ink_black">سعر قنينة الأسود</string>
+    <string name="set_ink_color">سعر قنينة اللون</string>
+    <string name="set_ink_currency">العملة</string>
+    <string name="set_ink_sub">تقدير تقريبي من أرقام Canon (الأسود %1$d صفحة، وكل لون %2$d صفحة بتغطية 5%%). الاستهلاك الحقيقي يتغير بحسب الصورة وتنظيف الرأس.</string>
+
+    <string name="test_nozzle">فحص الفوهات</string>
+    <string name="test_nozzle_sub">صفحة خفيفة تُظهر الفوهات المسدودة. طباعتها بين حين وآخر تمنع جفاف الحبر.</string>
+    <string name="testname_nozzle">فحص الفوهات</string>
+    <string name="msg_nozzle_sent">أُضيف فحص الفوهات. ابحث عن فراغات في الخطوط الدقيقة.</string>
+    <string name="maint_title">حان وقت فحص الفوهات</string>
+    <plurals name="maint_text">
+        <item quantity="zero">لم تطبع الطابعة منذ اليوم. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+        <item quantity="one">لم تطبع الطابعة منذ يوم. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+        <item quantity="two">لم تطبع الطابعة منذ يومين. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+        <item quantity="few">لم تطبع الطابعة منذ %1$d أيام. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+        <item quantity="many">لم تطبع الطابعة منذ %1$d يومًا. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+        <item quantity="other">لم تطبع الطابعة منذ %1$d يوم. صفحة فحص خفيفة تمنع جفاف الحبر. المس لفتحها.</item>
+    </plurals>
+    <string name="set_maint_days">التذكير بعد (أيام بلا طباعة)</string>
+
+    <string name="set_printing">الطباعة</string>
+    <string name="set_sheet_pause">استراحة بين الأوراق</string>
+    <string name="set_sheet_pause_sub">يرسل ورقة واحدة كل مرة وينتظر، حتى يجف الحبر قبل أن تقع الورقة التالية عليها.</string>
+    <string name="set_system_start">اطبع مهام التطبيقات الأخرى فورًا</string>
+    <string name="set_system_start_sub">عند الإطفاء تنتظر في الطابور حتى تضغط طباعة</string>
+    <string name="set_system_print">إعدادات الطباعة في أندرويد</string>
+    <string name="set_system_print_sub">فعّل خدمة PrintRev هناك لتطبع من أي تطبيق عن طريقها.</string>
+    <string name="set_scans">المسح</string>
+    <string name="set_autosave">حفظ المسح في مجلد</string>
+    <string name="set_autosave_off">متوقف</string>
+    <string name="set_autosave_folder_unnamed">المجلد المختار</string>
+    <string name="set_autosave_format">الحفظ بصيغة</string>
+    <string name="set_autosave_pdf">ملف PDF واحد</string>
+    <string name="set_autosave_jpeg">JPEG لكل صفحة</string>
+    <string name="set_autosave_pick">اختيار مجلد</string>
+    <string name="set_autosave_change">تغيير المجلد</string>
+    <string name="set_autosave_stop">إيقاف الحفظ</string>
+    <string name="set_autosave_sub">اختر مجلدًا يزامنه Nextcloud أو Syncthing، فتصل ملفات المسح إلى حاسبتك وحدها.</string>
+    <string name="msg_err_autosave">تعذّر حفظ المسح في المجلد المختار. اختره مرة أخرى من الإعدادات.</string>
+    <string name="off">متوقف</string>
+    <string name="seconds_short">%1$d ث</string>
+    <string name="days_short">%1$d يوم</string>
+
+    <string name="printer_defaults_on">تبدأ بإعداداتها الخاصة</string>
+    <string name="printer_defaults_off">تستعمل الإعدادات العامة</string>
+    <string name="printer_defaults_save">احفظ الإعدادات الحالية لهذه الطابعة</string>
+    <string name="printer_defaults_clear">انسَها</string>
+    <string name="msg_printer_defaults_saved">حُفظت. ستبدأ هذه الطابعة بهذه الإعدادات.</string>
+    <string name="msg_printer_defaults_cleared">صارت هذه الطابعة تستعمل الإعدادات العامة</string>
+
+    <string name="usb_found">على كابل USB</string>
+    <string name="usb_tap_to_add">المس للإضافة. سيطلب أندرويد السماح بالوصول.</string>
+    <string name="msg_err_usb_permission">لم يُسمح لـ PrintRev باستعمال طابعة USB</string>
+    <string name="msg_err_usb_unplugged">طابعة USB غير موصولة</string>
+    <string name="msg_err_usb_busy">طابعة USB مشغولة بتطبيق آخر</string>
+
+    <string name="notif_sheet_pause">انتظار %1$d ث قبل الورقة التالية</string>
+
+    <string name="pdb_title">قاعدة الطابعات</string>
+    <string name="pdb_subtitle">ملفات إعدادات مجتمعية مدمجة في التطبيق (دون تعريفات). أرسل تقريراً من بطاقة طابعتك لإضافة طرازك.</string>
+    <string name="pdb_status_tested">مُختبرة</string>
+    <string name="pdb_status_reported">تقرير مستخدم</string>
+    <string name="pdb_status_reference">مواصفات مرجعية</string>
+    <string name="pdb_status_partial">جزئية</string>
+    <string name="pdb_ink_line">%1$s · %2$d صفحة أسود / %3$d ألوان</string>
+    <string name="pdb_use_yields">اعتمد سعة %1$s</string>
+    <string name="pdb_share_report">مشاركة تقرير</string>
+    <string name="pdb_open_issue">إرسال تقرير طابعة على GitHub</string>
+    <string name="set_ink_black_yield">سعة الأسود (صفحة)</string>
+    <string name="set_ink_color_yield">سعة اللون (صفحة)</string>
+    <string name="msg_ink_yields_applied">حُدّثت سعة قناني الحبر لهذه الطابعة</string>
+
+    <string name="camcal_title">المعايرة بالكاميرا</string>
+    <string name="camcal_sum">اطبع لوحة الـ 24 مربعاً وصوّرها لضبط المنزلقات تلقائياً</string>
+    <string name="camcal_intro">١. اطبع لوحة الكاميرا (24 مربعاً) على الورق المختار.\n٢. اتركها تجف دقيقة، ثم ضعها مفرودة في إضاءة متساوية (دون فلاش) وصوّر الورقة كاملة.</string>
+    <string name="camcal_print_target">طباعة اللوحة</string>
+    <string name="camcal_take_photo">تصوير</string>
+    <string name="camcal_pick_photo">من المعرض</string>
+    <string name="camcal_align_title">ضبط زوايا الورقة</string>
+    <string name="camcal_align_hint">ضع النقاط الأربع على الزوايا الخارجية لورقة اللوحة المطبوعة.</string>
+    <string name="camcal_analyze">قياس الألوان</string>
+    <string name="camcal_result_ok">فرق اللون ΔE2000: من %1$.1f إلى %2$.1f. ضُبطت المنزلقات — راجع المعاينة أو احفظها.</string>
+    <string name="camcal_warn_glare">لوحظ لمعان قوي على بياض الورق؛ يفضّل إعادة التصوير دون فلاش وفي ضوء هادئ لدقة أعلى.</string>
+    <string name="camcal_warn_dark">الصورة معتمة نسبياً؛ الإضاءة النهارية الأوضح تعطي قراءة أدق.</string>
+    <string name="msg_camcal_sent">أُرسلت لوحة معايرة الكاميرا للطباعة</string>
+    <string name="msg_camcal_applied">طُبّقت معايرة الكاميرا على المنزلقات</string>
+    <string name="msg_err_camcal_unrecognized">تعذّرت قراءة مربعات اللوحة الـ 24. تأكد أن الزوايا الأربع تحيط بورقة اللوحة المطبوعة.</string>
+    <string name="testname_camcal">لوحة معايرة الكاميرا</string>
+
+    <string name="tpl_checklist">قائمة مهام</string>
+    <string name="tpl_weekly">جدول أسبوعي</string>
+    <string name="tpl_handwriting">تدريب خط</string>
+
+    <string name="set_backup">النسخ الاحتياطي والاستعادة</string>
+    <string name="set_backup_sub">يحفظ الطابعات ومعايرة الوجهين وملفات الألوان والإعدادات الجاهزة وأسعار الحبر والمظهر في ملف JSON — مفيد عند الانتقال لنسخة موقّعة رسمياً أو لهاتف جديد.</string>
+    <string name="set_backup_export">تصدير نسخة</string>
+    <string name="set_backup_import">استعادة نسخة</string>
+    <string name="msg_backup_saved">حُفظت النسخة الاحتياطية للإعدادات</string>
+    <string name="msg_backup_restored">اُستعيدت الإعدادات من النسخة الاحتياطية</string>
+    <string name="msg_err_backup_invalid">هذا الملف ليس نسخة احتياطية صالحة لـ PrintRev</string>
+
+    <string name="qnote_button">مذكرة</string>
+    <string name="qnote_title">مذكرة سريعة للطباعة</string>
+    <string name="qnote_heading">العنوان (اختياري)</string>
+    <string name="qnote_body">اكتب النص أو الصقه هنا…</string>
+    <string name="qnote_paste">لصق الحافظة</string>
+    <string name="qnote_checklist">تنسيق الأسطر كمربعات مهام</string>
+    <string name="qnote_add">إضافة للطابور</string>
+    <string name="qnote_default_name">مذكرة</string>
+    <string name="msg_note_added">أُضيفت المذكرة إلى طابور الطباعة</string>
+
+    <string name="history_stats_sheets">الأوراق المطبوعة</string>
+    <string name="history_stats_sides">الأوجه</string>
+    <string name="history_stats_jobs">المهام المكتملة</string>
+    <string name="hero_tap_printer">المس لاختيار طابعة أو إضافتها</string>
+</resources>

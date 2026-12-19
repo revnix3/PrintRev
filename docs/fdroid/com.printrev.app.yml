@@ -1,0 +1,29 @@
+# Draft for an F-Droid submission (fdroiddata: metadata/com.printrev.app.yml).
+# Check it against the current F-Droid docs before opening the merge request; F-Droid reviewers may ask for changes.
+Categories:
+  - System
+  - Office
+License: GPL-3.0-only
+SourceCode: https://github.com/weebos2/printrev
+IssueTracker: https://github.com/weebos2/printrev/issues
+Changelog: https://github.com/weebos2/printrev/blob/HEAD/CHANGELOG.md
+
+AutoName: PrintRev
+
+RepoType: git
+Repo: https://github.com/weebos2/printrev.git
+
+Builds:
+  - versionName: 0.8.0
+    versionCode: 8
+    commit: v0.8.0
+    subdir: app
+    gradle:
+      - yes
+    gradleprops:
+      - printrev.unsigned=true
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.8.0
+CurrentVersionCode: 8

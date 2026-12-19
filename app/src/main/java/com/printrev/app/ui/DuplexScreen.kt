@@ -108,6 +108,7 @@ fun DuplexScreen(vm: AppViewModel, onClose: () -> Unit) {
                             Text(stringResource(R.string.dx_remove_sheets, sheetList(chunk.removeBeforeReload)), Modifier.padding(12.dp), fontWeight = FontWeight.Bold)
                         }
                     }
+                    FlipGuide()
                     Step(2, stringResource(R.string.dx_flip_instructions))
                     Step(3, stringResource(if (profile.reloadOrder == ReloadOrder.FORWARD) R.string.dx_order_forward else R.string.dx_order_reverse))
                     if (chunk.leftInTray.isNotEmpty()) Text(stringResource(R.string.dx_left_in_tray, sheetList(chunk.leftInTray)), style = MaterialTheme.typography.bodySmall)

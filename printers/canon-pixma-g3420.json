@@ -1,0 +1,31 @@
+{
+  "id": "canon-pixma-g3420",
+  "name": "Canon PIXMA G3420 / G3430",
+  "match": ["G3020 series", "G3420 series", "PIXMA G3420", "G3070 series", "PIXMA G3430"],
+  "status": "reference",
+  "print": {
+    "works": true,
+    "borderless": "photo-paper"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "FORWARD",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "Canon GI-41",
+    "blackYieldPages": 6000,
+    "colorYieldPages": 7700
+  },
+  "notes": {
+    "en": "Mopria / AirPrint generation after G3410. Rear tray manual two-sided; run the 2-sheet duplex test once to confirm. Uses GI-41 bottles.",
+    "ar": "الجيل الأحدث بعد G3410 بدعم Mopria وeSCL. الطباعة على الوجهين يدوياً من الدرج الخلفي (شغّل اختبار الورقتين للتأكيد). تستعمل قناني GI-41."
+  },
+  "reports": [],
+  "testedVersion": "0.8.0"
+}

@@ -1,0 +1,31 @@
+{
+  "id": "hp-smart-tank-580",
+  "name": "HP Smart Tank 580 / 515",
+  "match": ["Smart Tank 580", "Smart Tank 585", "Smart Tank 515", "Smart Tank 510"],
+  "status": "reference",
+  "print": {
+    "works": true,
+    "borderless": "all"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "FORWARD",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "HP GT53XL / GT52",
+    "blackYieldPages": 6000,
+    "colorYieldPages": 8000
+  },
+  "notes": {
+    "en": "Speaks IPP Everywhere and eSCL (AirScan). Rear tray manual two-sided; run the 2-sheet duplex test once.",
+    "ar": "تدعم IPP Everywhere والمسح عبر eSCL. الوجهان يدوياً من الدرج الخلفي (شغّل اختبار الورقتين مرة واحدة)."
+  },
+  "reports": [],
+  "testedVersion": "0.8.0"
+}
