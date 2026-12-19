@@ -101,6 +101,9 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     // Apache-2.0 PDF library: merge, split and reorder pages without turning them into pictures, and read their text.
     implementation(libs.pdfbox.android)
+    // MIT: runs the offline translation and text-reading models on the phone.
+    implementation(libs.onnxruntime.android)
+    implementation(project(":translate"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.compose.bom))

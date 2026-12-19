@@ -1,0 +1,175 @@
+package com.printrev.app.translate
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.exifinterface.media.ExifInterface
+import com.printrev.app.files.PdfTools
+import com.printrev.translate.Catalog
+import com.printrev.translate.Gray
+import com.printrev.translate.LangDetect
+import com.printrev.translate.LineFinder
+import com.printrev.translate.LineReader
+import com.printrev.translate.TextLine
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
+import java.io.File
+
+/**
+ * The text detector: finds the lines of text in a PDF or a picture.
+ *
+ * A PDF that carries text gives its lines directly, with their places on the page. Pages that are only
+ * a picture (scans, phone photos saved as PDF) and picture files are read with the offline text reader.
+ * The reader is picked from the script on the page: the Arabic one, or the Latin one for English, French...
+ */
+class DocText(private val ctx: Context, private val store: PackStore) {
+
+    class Result(val lines: List<TextLine>, val lang: String, val scannedPages: Int, val missingOcr: Boolean)
+
+    fun read(uri: Uri, hintLang: String?, progress: (Int, Int) -> Unit, cancelled: () -> Boolean): Result =
+        if (PdfTools.isPdf(ctx, uri)) readPdf(uri, hintLang, progress, cancelled) else readImage(uri, hintLang)
+
+    private fun readPdf(uri: Uri, hintLang: String?, progress: (Int, Int) -> Unit, cancelled: () -> Boolean): Result {
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        val lines = ArrayList<TextLine>()
+        val needOcr = ArrayList<Int>()
+        val pages: Int
+        ctx.contentResolver.openInputStream(uri)!!.use { input ->
+            PDDocument.load(input).use { doc ->
+                pages = doc.numberOfPages
+                for (i in 0 until pages) {
+                    if (cancelled()) break
+                    progress(i, pages)
+                    val found = PageLines(i).run(doc)
+                    if (found.sumOf { it.text.length } < 20) needOcr += i else lines += found
+                }
+            }
+        }
+        var missing = false
+        if (needOcr.isNotEmpty()) {
+            val fd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return Result(lines, guess(lines, hintLang), 0, false)
+            fd.use { pfd ->
+                PdfRenderer(pfd).use { r ->
+                    for (i in needOcr) {
+                        if (cancelled()) break
+                        progress(i, pages)
+                        val page = r.openPage(i)
+                        // About 200 dpi: enough for the reader, small enough for an older phone.
+                        val scale = 200f / 72f
+                        val bmp = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                        page.close()
+                        val ocr = ocrBitmap(bmp, i, hintLang, page.width.toFloat() / bmp.width)
+                        bmp.recycle()
+                        if (ocr == null) { missing = true; break }
+                        lines += ocr
+                    }
+                }
+            }
+        }
+        lines.sortWith(compareBy({ it.page }, { it.top }))
+        return Result(lines, guess(lines, hintLang), needOcr.size, missing)
+    }
+
+    private fun readImage(uri: Uri, hintLang: String?): Result {
+        val bmp = loadUpright(uri, 2400) ?: return Result(emptyList(), hintLang ?: "und", 1, false)
+        val ocr = ocrBitmap(bmp, 0, hintLang, 1f)
+        bmp.recycle()
+        return Result(ocr.orEmpty(), guess(ocr.orEmpty(), hintLang), 1, ocr == null)
+    }
+
+    private fun guess(lines: List<TextLine>, hint: String?) =
+        hint ?: LangDetect.detect(lines.take(80).joinToString(" ") { it.text })
+
+    /** Reads a page picture; null when no reader pack is installed. */
+    private fun ocrBitmap(bmp: Bitmap, page: Int, hintLang: String?, unit: Float): List<TextLine>? {
+        val gray = toGray(bmp)
+        val boxes = LineFinder.lines(gray)
+        if (boxes.isEmpty()) return emptyList()
+        val ar = Catalog.ocrFor("ar"); val lat = Catalog.ocrFor("en")
+        val haveAr = store.installed(ar); val haveLat = store.installed(lat)
+        if (!haveAr && !haveLat) return null
+        val useArabic = when {
+            hintLang == "ar" -> haveAr
+            hintLang != null -> !haveLat
+            !haveAr -> false
+            !haveLat -> true
+            else -> {
+                // Read the three longest lines with the Arabic reader: Arabic letters in the result mean Arabic.
+                LineReader(store.dir(ar), 2, rtl = true).use { r ->
+                    val sample = boxes.sortedByDescending { it.w }.take(3).joinToString(" ") { r.read(gray, it) }
+                    LangDetect.detect(sample) == "ar"
+                }
+            }
+        }
+        val pack = if (useArabic) ar else lat
+        return LineReader(store.dir(pack), 2, rtl = useArabic).use { r ->
+            boxes.mapNotNull { b ->
+                val t = r.read(gray, b)
+                if (t.isBlank()) null else TextLine(t, page, b.left * unit, b.top * unit, b.right * unit, b.bottom * unit)
+            }
+        }
+    }
+
+    private fun toGray(bmp: Bitmap): Gray {
+        val w = bmp.width; val h = bmp.height
+        val row = IntArray(w)
+        val px = ByteArray(w * h)
+        for (y in 0 until h) {
+            bmp.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in 0 until w) {
+                val c = row[x]
+                px[y * w + x] = ((((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8).toByte()
+            }
+        }
+        return Gray(w, h, px)
+    }
+
+    private fun loadUpright(uri: Uri, maxLong: Int): Bitmap? {
+        val cr = ctx.contentResolver
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+        if (o.outWidth <= 0) return null
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxLong) sample *= 2
+        val bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+        val deg = runCatching { cr.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0 }.getOrDefault(0)
+        if (deg == 0) return bmp
+        val m = Matrix().apply { postRotate(deg.toFloat()) }
+        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
+    }
+
+    /** PDFBox's text reader, keeping each line with where it sits on the page. */
+    private class PageLines(val page: Int) : PDFTextStripper() {
+        val out = ArrayList<TextLine>()
+        init { sortByPosition = true }
+
+        fun run(doc: PDDocument): List<TextLine> {
+            startPage = page + 1; endPage = page + 1
+            getText(doc)
+            return out
+        }
+
+        override fun writeString(text: String, positions: MutableList<TextPosition>) {
+            if (text.isBlank() || positions.isEmpty()) return
+            var l = Float.MAX_VALUE; var r = 0f; var t = Float.MAX_VALUE; var b = 0f
+            for (p in positions) {
+                l = minOf(l, p.xDirAdj); r = maxOf(r, p.xDirAdj + p.widthDirAdj)
+                t = minOf(t, p.yDirAdj - p.heightDir); b = maxOf(b, p.yDirAdj)
+            }
+            // Pieces of the same line come one by one: join them when they share a baseline.
+            val last = out.lastOrNull()
+            if (last != null && kotlin.math.abs(last.bottom - b) < (b - t) * 0.5f) {
+                out[out.size - 1] = last.copy(text = last.text + " " + text, left = minOf(last.left, l), right = maxOf(last.right, r), top = minOf(last.top, t))
+            } else out.add(TextLine(text, page, l, t, r, b))
+        }
+    }
+}

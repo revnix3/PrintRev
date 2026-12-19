@@ -123,7 +123,7 @@ private fun FileCard(icon: ImageVector, title: Int, sub: Int, onClick: () -> Uni
 }
 
 @Composable
-private fun BottomAction(label: String, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+internal fun BottomAction(label: String, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Button(onClick = onClick, enabled = enabled && !busy,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)) {
