@@ -1,8 +1,11 @@
 name: Language packs
 
-# Run by hand (Actions → Language packs → Run workflow). Builds the offline translation and
-# text-reader packs from Hugging Face and puts them on the "models-1" release, where the app downloads them.
+# Run by hand (Actions → Language packs → Run workflow), or push to the "language-packs" branch.
+# Builds the offline translation and text-reader packs from Hugging Face and puts them on the
+# "models-1" release, where the app downloads them.
 on:
+  push:
+    branches: [language-packs]
   workflow_dispatch:
     inputs:
       packs:
