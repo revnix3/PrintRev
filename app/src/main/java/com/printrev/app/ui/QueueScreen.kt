@@ -8,12 +8,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,12 +88,21 @@ import com.printrev.core.model.QueueItem
 import com.printrev.core.model.SourceKind
 
 @Composable
-fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) -> Unit, openDuplex: () -> Unit, openScan: () -> Unit, openEditor: (String) -> Unit = {}) {
+fun QueueScreen(
+    vm: AppViewModel,
+    modifier: Modifier,
+    openSettings: (String?) -> Unit,
+    openDuplex: () -> Unit,
+    openScan: () -> Unit,
+    openEditor: (String) -> Unit = {},
+    openPrinters: () -> Unit = {},
+) {
     val queue by vm.queue.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var passwordFor by remember { mutableStateOf<QueueItem?>(null) }
+    var noteDialog by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addUris(uris, copy = false)
     }
@@ -124,8 +137,33 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
                 }
             }
             item {
-                PrinterHero(printer, waiting = queue.items.count { it.status == JobStatus.WAITING },
-                    onAdd = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) }, onScan = openScan)
+                val waitingCount = queue.items.count { it.status == JobStatus.WAITING }
+                PrinterHero(
+                    printer = printer,
+                    waiting = waitingCount,
+                    onOpenPrinters = openPrinters,
+                    onAdd = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) },
+                    onScan = openScan,
+                    onNote = { noteDialog = true },
+                )
+            }
+            if (queue.items.any { it.status == JobStatus.WAITING } && settings.presets.isNotEmpty()) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        settings.presets.forEach { preset ->
+                            val active = queue.batchSettings == preset.settings
+                            FilterChip(
+                                selected = active,
+                                onClick = { vm.setBatchSettings(preset.settings) },
+                                label = { Text(presetName(preset)) },
+                            )
+                        }
+                    }
+                }
             }
             progress?.let { p ->
                 item {
@@ -182,6 +220,13 @@ fun QueueScreen(vm: AppViewModel, modifier: Modifier, openSettings: (String?) ->
             icon = { Icon(Icons.Filled.Add, null) },
             text = { Text(stringResource(R.string.add_files)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        )
+    }
+
+    if (noteDialog) {
+        QuickNoteDialog(
+            onAdd = { title, body, checklist -> vm.addQuickNote(title, body, checklist) },
+            onDismiss = { noteDialog = false },
         )
     }
 
@@ -276,18 +321,28 @@ fun statusText(s: JobStatus): String = stringResource(when (s) {
 
 /** Top card of the queue: the printer at a glance (state and ink) and the three things people do most. */
 @Composable
-private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting: Int, onAdd: () -> Unit, onScan: () -> Unit) {
+private fun PrinterHero(
+    printer: com.printrev.core.model.SavedPrinter?,
+    waiting: Int,
+    onOpenPrinters: () -> Unit,
+    onAdd: () -> Unit,
+    onScan: () -> Unit,
+    onNote: () -> Unit,
+) {
     val caps = printer?.capabilities
     // One hue, darkening toward the corner: reads like a pool of ink rather than a rainbow.
     val brush = androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.Color.Black, 0.38f)))
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(brush)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onOpenPrinters).padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(printer?.name ?: stringResource(R.string.hero_no_printer), style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val stateText = when {
-                        printer == null -> stringResource(R.string.no_printer_yet)
+                        printer == null -> stringResource(R.string.hero_tap_printer)
                         caps == null -> stringResource(R.string.printers_not_read)
                         else -> stringResource(when (caps.state) {
                             com.printrev.core.model.PrinterStateKind.IDLE -> R.string.state_idle
@@ -313,7 +368,7 @@ private fun PrinterHero(printer: com.printrev.core.model.SavedPrinter?, waiting:
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroAction(Icons.Filled.Add, stringResource(R.string.add_files), Modifier.weight(1f), onAdd)
                 HeroAction(Icons.Outlined.DocumentScanner, stringResource(R.string.tab_scan), Modifier.weight(1f), onScan)
-                HeroAction(Icons.Outlined.ContentCopy, stringResource(R.string.scan_copy), Modifier.weight(1f), onScan)
+                HeroAction(Icons.Outlined.EditNote, stringResource(R.string.qnote_button), Modifier.weight(1f), onNote)
             }
         }
     }

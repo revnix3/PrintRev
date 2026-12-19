@@ -8,10 +8,10 @@ paper lives in `core`, so it can be tested without a phone or a printer.
 
 | Module | What it holds | Tested |
 |---|---|---|
-| `core` | Pure Kotlin: paper sizes, capabilities, settings, page ranges, page layout (N-up, booklet, poster, photo grid, ID card, auto-pack, borderless bleed), print order, manual duplex planner, colour LUTs and ring-around | yes |
+| `core` | Pure Kotlin: paper sizes, capabilities, settings, page ranges, page layout (N-up, booklet, poster, photo grid, ID card, auto-pack, borderless bleed), print order, manual duplex planner, colour LUTs, ring-around & 24-patch camera CIEDE2000 solver, community printer DB, JSON settings backup | yes |
 | `ipp` | IPP client on HP jipp: printer attributes, Print-Job / Validate-Job / Get-Job-Attributes / Cancel-Job, borderless strategies, PWG raster encoder, trust-on-first-use for ipps | yes, against a fake G3410 server |
 | `scan` | eSCL and WSD (WS-Scan) clients | yes, against fake scanners |
-| `app` | Android: discovery (mDNS), document rendering (PDF, images incl. HEIC, TXT/HTML), banded side rasteriser, background print worker, Android print-service fallback, Compose screens | on device |
+| `app` | Android: discovery (mDNS & USB OTG), document rendering (PDF, images incl. HEIC, TXT/HTML, quick notes), banded side rasteriser, background print worker, Android `PrintService`, tiles/widget, Compose screens | on device |
 
 Key files: `core/.../duplex/DuplexPlanner.kt`, `core/.../layout/Imposer.kt`, `ipp/.../IppPrinterClient.kt`,
 `app/.../print/PrintEngine.kt`, `app/.../print/PrintWorker.kt`, `app/.../ui/`.
@@ -34,8 +34,9 @@ Key files: `core/.../duplex/DuplexPlanner.kt`, `core/.../layout/Imposer.kt`, `ip
 ## Not done yet (simplified on purpose or left for later)
 
 - Hilt, Room and DataStore: replaced by a small manual container and JSON files (`AppContainer`, `JsonStore`).
-- Camera-based colour calibration (CameraX), ICC profiles (LittleCMS), AGSL preview shaders.
-- URF (AirPrint raster) output, Android PrintService plug-in, widget and quick-settings tile, ink cost estimate.
+- ICC v4 profiles (LittleCMS) and AGSL preview shaders (3D sRGB LUTs + camera CIEDE2000 calibration are built in).
+- URF (AirPrint raster) output (PWG raster, JPEG and PDF are built in).
+- Scanning over the USB cable (printing over USB works; the scanner is reached over eSCL/WSD on the network, or via camera document scan).
 - Locked PDFs on Android 8 to 14 (the platform PDF renderer only takes passwords from Android 15).
 - The G3410 duplex flip direction is a guess until the in-app test sheet confirms it.
 
@@ -62,6 +63,47 @@ On the Canon G3410 the scanner answers over WSD; its `CreateScanJob` needs a `Jo
 - `app/render/CalChart.kt` draws the colour calibration chart and its small screen preview. Colour test
   pages are printed without a saved profile on top, see `PrintEngine`.
 - `app/render/Templates.kt` draws the template pages at true size.
+
+## Since 0.7
+
+- `app/system/PrintRevPrintService.kt` is the Android print service. A job from another app is copied
+  into `files/queue_files`, becomes a normal `QueueItem` (paper, colour, copies and page ranges mapped
+  from Android's attributes) and the Android job is completed at once; PrintRev's own worker prints it.
+  Its printer list is the saved printers plus a "PrintRev queue" entry that only queues.
+- `app/system/AppActions.kt`, `Tiles.kt`, `QueueWidget.kt`: the tiles and the widget only open the app
+  with an action (pick files, scan, open the queue); `MainActivity` turns the action into a tab or page.
+  `PrintRevApp` refreshes the widget when the queue changes.
+- `core/scan/DocumentDetector.kt` finds a page in a photo with plain arithmetic (blur, Otsu threshold,
+  largest bright region, convex hull, largest quadrilateral), so no ML Kit or OpenCV is needed.
+  `DocumentFilter.kt` evens out the paper light and applies document, grey or black-and-white looks.
+  `app/scan/DocScan.kt` warps with `Matrix.setPolyToPoly` and works in strips to keep memory low.
+- `app/scan/ScanAutoSave.kt` writes scans into a folder picked with the Storage Access Framework
+  (one PDF rewritten as the stack changes, or one JPEG per page).
+- `app/usb/`: IPP-over-USB (interface class 7/1/4). `UsbBridge` listens on 127.0.0.1 and relays one
+  HTTP exchange at a time to the bulk endpoints with `core/net/HttpFraming.kt` (unit-tested), so the
+  normal IPP client prints to `usb://vid-pid/serial` printers unchanged.
+- `core/ink/InkCost.kt` estimates ink from the first side's CMYK coverage and Canon's ISO yields.
+  `core/maintenance/Maintenance.kt` decides when the nozzle-check reminder is due; `MaintenanceWorker` runs daily.
+- `SavedPrinter.defaultSettings` holds a printer's own starting settings, applied when it is chosen.
+- `AppSettings.sheetPauseSeconds` makes `PrintWorker` send one sheet per job with a wait in between.
+- Release signing reads `keystore.properties` or `PRINTREV_*` environment variables;
+  `.github/workflows/release.yml` builds and publishes on a `v*` tag.
+
+## Since 0.8
+
+- `printers/*.json` + `core/printers/PrinterDb.kt` + `app/data/AssetPrinterDb.kt`: community printer
+  profiles bundled into `assets/printers/` at build time (`syncPrinterDb`) and checked by `PrinterDbTest`.
+  Supplies starting duplex paper paths, bottle page yields and localized notes, plus a privacy-safe
+  `PrinterDb.buildReport` exporter on each printer card.
+- `core/color/CameraCalibration.kt` + `TestPages.CAM_CAL`: pure-Kotlin 24-patch camera calibration.
+  Each patch is surrounded by an unprinted paper-white ring; normalizing linear RGB by local paper white
+  cancels ambient lamp colour temperature and spatial shadows, checks all 4 rotations, and solves
+  `ColorAdjustments` by coordinate descent on CIEDE2000.
+- `core/backup/SettingsBackup.kt`: portable JSON export/restore of printers, duplex calibration, colour
+  profiles, presets, ink prices and theme preferences (stripping install-bound SAF tree permissions).
+- Quick note / clipboard printing (`AppViewModel.addQuickNote`) and three additional true-scale templates
+  (`CHECKLIST`, `WEEKLY`, `HANDWRITING`), plus `scripts/make-release-key.{ps1,sh}` and
+  `-Pprintrev.unsigned=true` for reproducible F-Droid builds.
 
 ## Storage
 

@@ -1,25 +1,32 @@
-PrintRev prints and scans over your Wi-Fi using IPP, the same protocol computers use for driverless printing. No account, no ads, nothing leaves your network.
+PrintRev prints and scans over your Wi-Fi (or a USB cable) using IPP, the same protocol computers use for driverless printing. No account, no ads, nothing leaves your network.
 
 <b>Printing</b>
 <ul>
-<li>Finds printers by itself, or add one by IP address</li>
+<li>Finds printers by itself, or add one by IP address or USB cable (OTG)</li>
+<li>Community printer database with ink yields, duplex hints and one-tap report export</li>
+<li>Print from any app: PrintRev is an Android print service</li>
+<li>Quick Settings tiles, home-screen widget, and quick note / clipboard printing</li>
 <li>A queue for PDFs (password-protected too), photos, text and HTML</li>
 <li>Settings for all files, one file, or a group you choose, under folding sections with short summaries</li>
 <li>Borderless photos, N-up, booklet, poster, photo and passport grids, ID cards</li>
 <li>Move and resize a page on the sheet by hand</li>
-<li>Two-sided printing by hand with a step-by-step guide</li>
+<li>Two-sided printing by hand with an animated step-by-step guide</li>
+<li>Settings per printer, page picker, pause between sheets, JSON backup and restore</li>
+<li>Nozzle check page with a reminder, print statistics and an ink cost estimate</li>
 </ul>
 
 <b>Editing and colour</b>
 <ul>
 <li>Light editor: crop, turn, light and colour, text and drawing</li>
-<li>Colour calibration chart with primary and brightness ramps, your own photo and a before/after preview</li>
-<li>Template pages: lined, graph, dots, isometric, music, Cornell, ruler frame</li>
+<li>Colour calibration: camera-based 24-patch target (ΔE2000), ramps with your own photo, or 3-round ring-around</li>
+<li>Template pages: lined, checklist, weekly planner, Cornell, graph, dots, isometric, handwriting, music, ruler frame</li>
 </ul>
 
 <b>Scanning</b>
 <ul>
 <li>Scan from the printer's glass over eSCL or WSD</li>
+<li>Scan documents with the camera: edge finding, straightening and clean-up, all on the phone</li>
+<li>Save scans to a folder by themselves, for example one that Nextcloud or Syncthing syncs</li>
 <li>Export PDF or JPEG, or print a copy</li>
 </ul>
 

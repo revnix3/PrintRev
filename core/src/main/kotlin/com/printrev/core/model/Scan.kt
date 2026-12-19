@@ -75,4 +75,6 @@ data class ScanStack(
     val settings: ScanSettings = ScanSettings(),
     /** Two-sided original: the app asks for the front, then the back, of each sheet. */
     val twoSidedOriginal: Boolean = false,
+    /** Auto-save: the file this stack is saved to in the chosen folder (a document URI), once the first page arrived. */
+    val autoSaveDocUri: String? = null,
 )

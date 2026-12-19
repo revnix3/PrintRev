@@ -58,6 +58,9 @@ private val templatePapers = listOf(PaperSizes.A4, PaperSizes.LETTER, PaperSizes
 @Composable
 private fun templateName(kind: String) = stringResource(when (kind) {
     Templates.LINED -> R.string.tpl_lined
+    Templates.CHECKLIST -> R.string.tpl_checklist
+    Templates.WEEKLY -> R.string.tpl_weekly
+    Templates.HANDWRITING -> R.string.tpl_handwriting
     Templates.GRAPH -> R.string.tpl_graph
     Templates.DOTS -> R.string.tpl_dots
     Templates.ISOMETRIC -> R.string.tpl_iso

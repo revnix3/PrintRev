@@ -6,14 +6,14 @@
 
 **Print and scan from your Android phone, without drivers.**
 
-Made for the Canon PIXMA G3410, and works with most Wi-Fi printers that speak IPP Everywhere or Mopria.
+Made for the Canon PIXMA G3410, and works with most Wi-Fi and USB OTG printers that speak IPP Everywhere or Mopria.
 
 [![Release](https://img.shields.io/github/v/release/weebos2/printrev?include_prereleases&label=release&color=C8102E)](https://github.com/weebos2/printrev/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-111114)](LICENSE)
 ![Android 8.0+](https://img.shields.io/badge/android-8.0%2B-3DDC84?logo=android&logoColor=white)
 [![Build](https://github.com/weebos2/printrev/actions/workflows/build.yml/badge.svg)](https://github.com/weebos2/printrev/actions/workflows/build.yml)
 
-[العربية](README_ar.md) · [Download](#download) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[العربية](README_ar.md) · [Download](#download) · [Printers](printers/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -27,90 +27,123 @@ Made for the Canon PIXMA G3410, and works with most Wi-Fi printers that speak IP
 
 ## About
 
-PrintRev talks to the printer directly over your Wi-Fi using IPP, the same protocol desktop systems use
-for driverless printing. There is nothing to install on the printer side and nothing leaves your network.
-It started as a tool for one Canon G3410 and grew into a full print and scan app.
+PrintRev talks to the printer directly over your Wi-Fi (or a USB OTG cable) using IPP, the same protocol
+desktop systems use for driverless printing. There is nothing to install on the printer side and nothing
+leaves your network. It started as a tool for one Canon G3410 and grew into a full print and scan app.
 
 ## Features
 
 **Printing**
-- Finds printers on the network by itself (mDNS), or add one by its IP address.
-- A queue for many files at once: PDF (password-protected too), photos including HEIC, text and HTML.
+- Finds printers on the network by itself (mDNS), or add one by its IP address. Printers that speak
+  IPP-over-USB also work over a USB OTG cable.
+- Community printer database ([`printers/`](printers/README.md)): bundled JSON profiles supply bottle yields,
+  manual-duplex hints and practical notes, with one-tap privacy-safe report export from your printer card.
+- Print from any app: PrintRev is an Android `PrintService`. Turn it on once in Android's print settings.
+- Quick Settings tiles (print files, scan a document), a home-screen queue widget, and a **Quick note**
+  button to type or paste clipboard text or checklists straight into the queue.
+- A queue for many files at once: PDF (password-protected too on Android 15+), photos including HEIC, text and HTML,
+  with one-tap preset chips and an active job badge on the navigation bar.
 - Settings for all files, for one file, or for a group you pick. Options sit under folding sections,
   each with a one-line summary, so the page stays short.
 - Borderless photos where the printer allows it, with a small edge extension to avoid white lines.
 - 2 to 16 pages per sheet, booklet, poster across several sheets, photo and passport grids, ID card
-  front and back on one page.
-- Move and resize a page on the sheet by hand, with a live preview.
-- Two-sided printing by hand, with a wizard that tells you how to put the stack back in.
-- Pause, resume, cancel. A restart never prints a finished part twice.
+  front and back on one page, plus manual drag-and-pinch placement on the sheet.
+- Two-sided printing by hand, with a wizard, a 2-sheet calibration test, jam recovery, and an animated flip guide.
+- Settings per printer, a numbered page picker, pause between sheets, print statistics, nozzle check with
+  idle-days reminder, ink cost estimate, and full JSON settings backup & restore.
 
 **Editing and colour**
 - A light editor before printing: crop, turn, light and colour, text and drawing.
-- Colour calibration: print a chart with ramps of each primary, a brightness ramp, skin tones and your
-  own photo, then tune with sliders and a before/after preview. Profiles are kept per paper type.
-- Template pages: lined, graph, dots, isometric, music, Cornell notes and a ruler frame.
+- Three ways to calibrate colour per paper type:
+  1. **Camera calibration**: print the 24-patch target, photograph it in daylight (room light and shadows
+     are cancelled from the paper-white gutters, no closed libraries), and auto-solve via CIEDE2000.
+  2. **Calibration chart**: primary and 21-step brightness ramps, skin tones and your own photo, with live before/after sliders.
+  3. **Guided ring-around**: pick the best of nine variations across three rounds.
+- Ten true-scale template pages: lined, checklist, weekly planner, Cornell notes, graph, dots, isometric,
+  handwriting staves, music staves and a millimetre ruler frame.
 
 **Scanning**
-- Scans from the printer's glass over eSCL (AirScan) or WSD, whichever the printer answers.
-- Reorder and rotate pages, add camera or gallery photos, export one PDF or JPEGs, or print a copy.
+- Scans from the printer's glass over **eSCL (AirScan)** or **WSD (WS-Scan)**, whichever the printer answers.
+- Scan documents with the camera: finds page edges on the phone (zero Google/proprietary libraries),
+  lets you adjust corners, straightens perspective and cleans the paper for printing.
+- Reorder and rotate pages, add gallery photos, export one PDF or JPEGs, print a copy, or auto-save every
+  scan into a folder synced by Nextcloud or Syncthing.
 
 **Look and feel**
-- Arabic and English, laid out right-to-left in Arabic.
-- Light, dark and pure black themes, five palettes, Material You colours on Android 12+, three corner styles.
+- Arabic and English, laid out right-to-left in Arabic with IBM Plex Sans Arabic.
+- Light, dark and pure black OLED themes, five palettes, Material You colours on Android 12+, three corner styles.
 
 ## Download
 
-Get the APK from the [releases page](https://github.com/weebos2/printrev/releases).
-Android 8.0 or newer. The APK is about 2.5 MB.
+Get the signed APK from the [releases page](https://github.com/weebos2/printrev/releases) (Android 8.0+, ~2.6 MB).
+Store metadata and reproducible unsigned builds are ready for **IzzyOnDroid** and **F-Droid**
+(see [docs/fdroid/com.printrev.app.yml](docs/fdroid/com.printrev.app.yml) and [docs/RELEASING_ar.md](docs/RELEASING_ar.md)).
 
-Release APKs are currently signed with the maintainer's own key. If you build it yourself, uninstall the
-release first, since Android will not update an app signed with a different key.
+Release APKs are signed with the maintainer's release key and published automatically by GitHub Actions
+(`.github/workflows/release.yml`) whenever a `v*` tag is pushed. If you are upgrading from an older
+debug-signed build, export a backup in *Settings → Backup and restore* first, uninstall the old build once,
+install the signed release, and restore your backup.
 
 ## Printers
 
-| Printer | Print | Scan | Notes |
-|---|---|---|---|
-| Canon PIXMA G3410 | yes | yes (WSD) | Shows up as "G3010 series". Two-sided by hand only. Borderless on photo paper. |
-| Other IPP Everywhere / Mopria printers | should work | eSCL or WSD | Not tested yet. Reports are welcome. |
+Profiles live in [`printers/`](printers/README.md) and are validated automatically in CI:
 
-If you try it with another printer, please open a
+| Printer | Print | Scan | Status | Notes |
+|---|---|---|---|---|
+| Canon PIXMA G3410 | yes | yes (WSD) | tested | Shows up as "G3010 series". Manual duplex. Borderless on photo paper. |
+| Canon PIXMA G3420 / G3430 | IPP | eSCL | reference | GI-41 ink yields bundled; awaiting user report to promote to `reported`. |
+| Epson EcoTank L3250 / ET-2810 | IPP | eSCL | reference | EcoTank 103 yields bundled; borderless up to 10×15 cm on photo paper. |
+| HP Smart Tank 580 / 515 | IPP | eSCL | reference | GT53XL/GT52 yields bundled; manual duplex from rear tray. |
+| Brother DCP-T520W / T720DW | IPP | eSCL | reference | BTD60BK/BT5000 yields bundled; T720DW has automatic duplex. |
+
+Tried another printer? Tap **Share report** on your printer card in the app and open a
 [printer report](https://github.com/weebos2/printrev/issues/new?template=printer_report.yml).
-It helps more than anything else.
 
-## Building
+## Building & Release Signing
 
-You need Android Studio (Ladybug or newer) with SDK 35, or JDK 17 and the Android command line tools.
+You need Android Studio (Ladybug or newer) with SDK 35, or JDK 17+ and the Android command-line tools.
 
 ```sh
 git clone https://github.com/weebos2/printrev.git
 cd printrev
 ./gradlew :app:assembleDebug                 # debug APK in app/build/outputs/apk/debug/
-./gradlew :core:test :ipp:test :scan:test    # unit tests, plain JVM, no device needed
+./gradlew :core:test :ipp:test :scan:test    # 101 pure-JVM unit tests, no device needed
 ```
 
-For a release build use `./gradlew :app:assembleRelease`. In Android Studio, run that Gradle task
-rather than the Run button: Run adds `testOnly`, and phones refuse to install such an APK by hand.
+To generate your permanent 4096-bit release key (stored safely outside the repo in `~/keys/printrev-release.jks`),
+write `keystore.properties`, and get the Base64 secret for GitHub Actions:
+
+```powershell
+# Windows (PowerShell)
+.\scripts\make-release-key.ps1
+
+# Linux / macOS
+sh ./scripts/make-release-key.sh
+```
+
+Then run `./gradlew :app:assembleRelease` (or push a tag like `v0.8.0` to let GitHub Actions test, sign,
+verify that it is not debug-signed, checksum, and publish the GitHub Release). For F-Droid's unsigned build
+mode, pass `-Pprintrev.unsigned=true`.
 
 ## Project layout
 
 | Module | What is inside |
 |---|---|
-| `core` | Plain Kotlin: paper sizes, settings, page layout, two-sided planning, colour tables |
-| `ipp` | IPP client on top of [jipp](https://github.com/HPInc/jipp), PWG raster encoder |
-| `scan` | eSCL and WSD scanning clients |
-| `app` | Android: discovery, rendering, the print worker and the Compose screens |
+| `core` | Plain Kotlin: paper sizes, settings, layouts, duplex planner, colour LUTs & camera CIEDE2000 solver, printer DB, JSON backup |
+| `ipp` | IPP client on top of [jipp](https://github.com/HPInc/jipp), PWG raster encoder, TOFU TLS |
+| `scan` | eSCL (AirScan) and WSD (WS-Scan) scanning clients |
+| `app` | Android: mDNS & USB OTG bridge, rendering, `PrintRevPrintService`, tiles/widget, camera scan, Compose UI |
+| `printers` | Community printer profiles (`*.json`) bundled into the APK and checked by `PrinterDbTest` |
 
 More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy
 
-No account, no analytics, no ads. The app only talks to printers on your local network.
+No account, no analytics, no ads, no proprietary SDKs. The app only talks to printers on your local network or USB cable.
 
 ## Contributing
 
-Bug reports, printer reports, translations and pull requests are all welcome.
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Bug reports, printer reports, translations and pull requests are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Credits
 

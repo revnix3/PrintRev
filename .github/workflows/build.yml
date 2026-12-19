@@ -1,11 +1,10 @@
 name: Build
 
-# Kept light on purpose: runs on pull requests, on version tags and by hand, not on every push.
+# Kept light on purpose: runs on pull requests and by hand, not on every push.
+# Version tags are built and published by release.yml.
 on:
   pull_request:
     paths-ignore: ["**.md", "docs/**", "fastlane/**"]
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:

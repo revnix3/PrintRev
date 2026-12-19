@@ -1,0 +1,31 @@
+{
+  "id": "epson-ecotank-l3250",
+  "name": "Epson EcoTank L3250 / ET-2810",
+  "match": ["L3250 Series", "L3251 Series", "L3256 Series", "ET-2810 Series", "L3150 Series"],
+  "status": "reference",
+  "print": {
+    "works": true,
+    "borderless": "photo-paper"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "FORWARD",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "Epson 103 EcoTank",
+    "blackYieldPages": 4500,
+    "colorYieldPages": 7500
+  },
+  "notes": {
+    "en": "Borderless up to 10x15 cm on photo paper. Rear tray manual two-sided; run the 2-sheet duplex test to verify flip direction.",
+    "ar": "بلا حواف حتى مقاس 10×15 سم على ورق الصور. الوجهان يدوياً من الدرج الخلفي (شغّل اختبار الورقتين لتأكيد اتجاه القلب)."
+  },
+  "reports": [],
+  "testedVersion": "0.8.0"
+}

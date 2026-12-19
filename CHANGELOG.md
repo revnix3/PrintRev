@@ -6,6 +6,64 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+### Added
+- Camera-based colour calibration: print the 24-patch target sheet, photograph it in daylight (no
+  Google or proprietary vision libraries), check the four corners, and let PrintRev normalize room
+  lighting from the paper-white gutters and solve slider corrections via CIEDE2000.
+- Community printer database (`printers/*.json`) bundled into the APK and validated in CI: matches
+  printers by model string, supplies starting manual-duplex paths, ink bottle yields and notes in
+  Arabic and English, and lets any printer card export a privacy-safe report in one tap.
+- Settings backup and restore (`printrev-backup.json`): exports and restores saved printers,
+  verified two-sided paper paths, colour profiles, custom presets, ink prices and appearance — useful
+  when migrating from a debug-signed APK to a release-signed or F-Droid build.
+- Quick note & clipboard printing right from the Queue top card (with optional checklist boxes), plus
+  three new paper templates: Checklist, Weekly planner and Handwriting practice staves.
+- Queue quick-preset chips strip, active queue count badge on the bottom navigation bar, and a
+  printed sheets/sides statistics summary at the top of Print History.
+- Release signing helper scripts (`scripts/make-release-key.ps1` and `scripts/make-release-key.sh`),
+  reproducible-build `vcsInfo` stripping, and `-Pprintrev.unsigned=true` for F-Droid builds.
+
+### Changed
+- Renamed version-stamped files (`Settings07.kt` → `SettingsGroups.kt`, `strings_07.xml` →
+  `strings_tools.xml`) and made ink bottle page yields editable in Settings.
+
+### Fixed
+- Nullable `pageCount` compile check in `JobSettingsScreen` when opening the numbered page picker.
+- Consistent repository URL casing across F-Droid metadata and changelog links.
+
+## [0.7.0] - 2026-12-18
+
+This release joins the planned 0.5 (print from anywhere), 0.6 (smoother use) and 0.7 (cable and
+publishing) steps into one update.
+
+### Added
+- Print from any app: PrintRev is now an Android print service. Jobs land in PrintRev's queue and
+  print at once (or wait, if you turn that off). Two-sided jobs open the duplex guide.
+- Quick Settings tiles "Print files" and "Scan document", and a home-screen widget that shows the
+  queue and has Print and Scan buttons.
+- Camera document scan: finds the page edges (on the phone, no Google libraries), lets you drag the
+  corners, straightens the page and cleans it for printing (document, grey, black and white).
+- Scans can be saved to a folder by themselves, as one PDF or a JPEG per page. Pick a folder that
+  Nextcloud or Syncthing syncs and they reach your computer without another step.
+- Printing over a USB cable for printers that speak IPP-over-USB. The printer shows up on the
+  Printers tab when it is plugged in.
+- Settings per printer: keep the current print settings as a printer's own; choosing that printer
+  brings them back.
+- Page picker with numbered buttons next to the typed page range.
+- Pause between sheets (sends one sheet at a time and waits, so wet ink can settle).
+- Nozzle check page, and a reminder after a set number of days without printing so the ink does
+  not dry in the head. Tapping the reminder opens the check.
+- Ink cost estimate in the print settings, from the bottle prices you enter.
+- Animated guide for turning the stack over in manual two-sided printing.
+- Release builds can be signed with your own key from `keystore.properties` or CI secrets, and a
+  tag like `v0.7.0` builds and publishes a signed APK as a GitHub release.
+
+### Changed
+- Swipe left and right between the tabs.
+- The plain Build workflow no longer runs on tags; the new Release workflow does.
+
 ### Fixed
 - The first tap on a calibration slider could throw it to the far end, because the Reset button
   appeared under the finger and pushed the slider down.
@@ -82,5 +140,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Ring-around colour calibration, presets and print history.
 - Arabic and English.
 
-[Unreleased]: https://github.com/weebos2/printrev/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/weebos2/printrev/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/weebos2/printrev/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/weebos2/printrev/compare/v0.4.0...v0.7.0
 [0.4.0]: https://github.com/weebos2/printrev/releases/tag/v0.4.0

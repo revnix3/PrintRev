@@ -1,0 +1,31 @@
+{
+  "id": "brother-dcp-t720dw",
+  "name": "Brother DCP-T520W / DCP-T720DW",
+  "match": ["DCP-T720DW", "DCP-T520W", "DCP-T820DW"],
+  "status": "reference",
+  "print": {
+    "works": true,
+    "borderless": "all"
+  },
+  "duplex": {
+    "automatic": true,
+    "reloadOrder": "REVERSE",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "Brother BTD60BK / BT5000",
+    "blackYieldPages": 7500,
+    "colorYieldPages": 5000
+  },
+  "notes": {
+    "en": "Mopria certified with front cassette tray. T720DW/T820DW turn paper automatically; T520W uses manual two-sided (run the 2-sheet test).",
+    "ar": "معتمدة من Mopria بدرج سفلي مغلق. طراز T720DW يقلب الورق تلقائياً، أما T520W فيدوي (شغّل اختبار الورقتين)."
+  },
+  "reports": [],
+  "testedVersion": "0.8.0"
+}

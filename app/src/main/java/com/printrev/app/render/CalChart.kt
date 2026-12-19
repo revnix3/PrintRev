@@ -129,4 +129,66 @@ object CalChart {
         drawRamps(c, RectF(w * 0.02f, photoH + gap, w * 0.98f, photoH + gap + rampsH * 0.9f), a, w * 0.032f)
         return out
     }
+
+    /**
+     * Printable A4 target sheet for camera-based colour calibration.
+     * Patches sit at the exact normalized coordinates sampled by [com.printrev.core.color.CameraCalibration],
+     * surrounded by unprinted paper-white gutters so room lighting and shadows cancel out.
+     */
+    fun drawCameraTarget(c: Canvas, w: Int, h: Int) {
+        val cal = com.printrev.core.color.CameraCalibration
+        c.drawColor(Color.WHITE)
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val mm = wf / 210f
+
+        // Bold corner L-fiducials at 5% inset so DocumentDetector and manual corner dragging lock onto the sheet.
+        val fidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f * mm
+            strokeCap = Paint.Cap.SQUARE
+        }
+        val mx = 0.05f * wf
+        val my = 0.05f * hf
+        val arm = 12f * mm
+        c.drawLine(mx, my, mx + arm, my, fidPaint); c.drawLine(mx, my, mx, my + arm, fidPaint)
+        c.drawLine(wf - mx, my, wf - mx - arm, my, fidPaint); c.drawLine(wf - mx, my, wf - mx, my + arm, fidPaint)
+        c.drawLine(mx, hf - my, mx + arm, hf - my, fidPaint); c.drawLine(mx, hf - my, mx, hf - my - arm, fidPaint)
+        c.drawLine(wf - mx, hf - my, wf - mx - arm, hf - my, fidPaint); c.drawLine(wf - mx, hf - my, wf - mx, hf - my - arm, fidPaint)
+
+        c.drawText("PrintRev · Camera Colour Target", 0.11f * wf, 0.105f * hf, paint(Color.BLACK, 5.2f * mm))
+        c.drawText("Lay flat in even daylight (no flash) and photograph the whole page.", 0.11f * wf, 0.135f * hf, paint(Color.rgb(95, 95, 95), 3.2f * mm))
+
+        val cellW = ((cal.GRID_RIGHT - cal.GRID_LEFT) / cal.COLS * wf).toFloat()
+        val cellH = ((cal.GRID_BOTTOM - cal.GRID_TOP) / cal.ROWS * hf).toFloat()
+        val halfW = (cellW * cal.PATCH_FILL / 2.0).toFloat()
+        val halfH = (cellH * cal.PATCH_FILL / 2.0).toFloat()
+        val guideStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(210, 210, 210)
+            style = Paint.Style.STROKE
+            strokeWidth = max(1f, 0.25f * mm)
+        }
+
+        for (r in 0 until cal.ROWS) {
+            for (col in 0 until cal.COLS) {
+                val idx = r * cal.COLS + col
+                val patch = cal.PATCHES[idx]
+                val cx = (cal.GRID_LEFT * wf + (col + 0.5f) * cellW).toFloat()
+                val cy = (cal.GRID_TOP * hf + (r + 0.5f) * cellH).toFloat()
+                val rect = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+                if (idx == 0) {
+                    // Patch 0 is paper white: only a faint outer outline so the interior stays pure paper.
+                    c.drawRect(rect, guideStroke)
+                } else {
+                    c.drawRect(rect, paint(Color.rgb(patch.r, patch.g, patch.b)))
+                }
+            }
+        }
+
+        c.drawText(
+            "24-patch reference · keep white spaces around squares clean and free of glare",
+            0.11f * wf, 0.875f * hf, paint(Color.rgb(110, 110, 110), 3.0f * mm),
+        )
+    }
 }

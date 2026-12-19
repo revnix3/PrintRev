@@ -92,15 +92,23 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                     val remaining = order.drop(already)
                     var done = already
                     // One printer job per tray load: the checkpoint after each is what makes resuming safe.
-                    for (chunk in remaining.chunked(q.trayCapacity.coerceAtLeast(1))) {
+                    // With a pause between sheets, every sheet is its own job and the app waits between them
+                    // (lets wet ink settle on photo paper, and gives the feeder time on thick paper).
+                    val pauseMs = c.settings.value.sheetPauseSeconds.coerceIn(0, 600) * 1000L
+                    val chunkSize = if (pauseMs > 0) 1 else q.trayCapacity.coerceAtLeast(1)
+                    for ((ci, chunk) in remaining.chunked(chunkSize).withIndex()) {
                         if (c.queue.value.items.firstOrNull { it.id == item.id }?.status == JobStatus.CANCELLED) return@use
+                        if (pauseMs > 0 && ci > 0) {
+                            notifyText(applicationContext.getString(R.string.notif_sheet_pause, (pauseMs / 1000).toInt()), done, order.size)
+                            kotlinx.coroutines.delay(pauseMs)
+                        }
                         c.engine.sendSides(printer, job, item.displayName, chunk.map { it to false }) { p ->
                             _progress.value = p.copy(sidesSent = done + p.sidesSent, sidesTotal = order.size)
                             notify(p.itemName, done + p.sidesSent, order.size)
                         }
                         done += chunk.size
                         setStatus(item.id) { it.copy(sidesDone = done) }
-                        if (done < order.size) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
+                        if (done < order.size && pauseMs == 0L) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
                     }
                     group.forEach { g ->
                         setStatus(g.id) { it.copy(status = JobStatus.DONE, sidesDone = done, error = null) }
@@ -130,7 +138,8 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val s = c.duplex.value
         if (!s.active) return
         val printer = c.engine.printer(s.printerId) ?: run { c.duplex.update { it.copy(error = "no_printer") }; return }
-        val profile = c.settings.value.paperPathFor(printer.id)
+        val knownPath = com.printrev.app.data.AssetPrinterDb.match(c.printerDb, printer)?.paperPath(printer.id)
+        val profile = c.settings.value.paperPathFor(printer.id, knownPath)
         val front = s.phase == DuplexSession.PHASE_READY
         c.duplex.update { it.copy(phase = if (front) DuplexSession.PHASE_FRONTS else DuplexSession.PHASE_BACKS, error = null) }
         try {
@@ -188,6 +197,11 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             .setProgress(total, done, total == 0)
             .build()
         if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(NOTIF_ID, n)
+    }
+
+    private fun notifyText(text: String, done: Int, total: Int) {
+        try { NotificationManagerCompat.from(applicationContext).notify(NOTIF_ID, notification(text, done, total).notification) }
+        catch (_: SecurityException) {}
     }
 
     private fun notify(name: String, done: Int, total: Int) {

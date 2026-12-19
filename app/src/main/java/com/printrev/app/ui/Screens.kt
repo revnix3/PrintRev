@@ -19,6 +19,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flip
@@ -115,16 +117,20 @@ fun PrintersScreen(vm: AppViewModel, modifier: Modifier) {
     val found by vm.found.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
     var addDialog by remember { mutableStateOf(false) }
+    var catalogDialog by remember { mutableStateOf(false) }
 
     // Look for printers only while this tab is on screen, to save battery.
     DisposableEffect(Unit) { vm.startDiscovery(); onDispose { vm.stopDiscovery() } }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TabHeader(stringResource(R.string.tab_printers))
+        TabHeader(stringResource(R.string.tab_printers)) {
+            TextButton(onClick = { catalogDialog = true }) { Text(stringResource(R.string.pdb_title)) }
+        }
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionTitle(stringResource(R.string.printers_saved))
             if (settings.printers.isEmpty()) EmptyState(Icons.Outlined.Print, stringResource(R.string.printers_none), stringResource(R.string.printers_help))
             settings.printers.forEach { p -> SavedPrinterCard(vm, p, selected = p.id == queue.printerId) }
+            UsbPrintersSection(vm, settings.printers)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.printers_found)) }
@@ -174,6 +180,7 @@ fun PrintersScreen(vm: AppViewModel, modifier: Modifier) {
             dismissButton = { TextButton(onClick = { addDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    if (catalogDialog) PrinterCatalogDialog(vm.knownPrinters) { catalogDialog = false }
 }
 
 @Composable
@@ -184,7 +191,7 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Filled.Print)
+                IconBadge(if (p.isUsb) Icons.Filled.Usb else Icons.Filled.Print)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,6 +236,7 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Icon(Icons.Outlined.Straighten, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.test_ruler))
                     }
                 }
+                PrinterDefaultsRow(vm, p)
             }
         }
     }
@@ -245,7 +253,7 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
 // ---------------------------------------------------------------- tools
 
 @Composable
-fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit) {
+fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TabHeader(stringResource(R.string.tab_tools))
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -272,6 +280,7 @@ fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, op
             ToolRow(Icons.Outlined.Straighten, stringResource(R.string.test_ruler), stringResource(R.string.test_ruler_sub), tonal = false) { vm.addTestPage(TestPages.RULER) }
             ToolRow(Icons.Outlined.Flip, stringResource(R.string.test_duplex), stringResource(R.string.test_duplex_sub), tonal = false) { vm.startDuplexCalibration(); openDuplex() }
             ToolRow(Icons.Outlined.Palette, stringResource(R.string.test_color), stringResource(R.string.test_color_sub), tonal = false) { vm.addTestPage(TestPages.COLOR_CHECK) }
+            ToolRow(Icons.Outlined.WaterDrop, stringResource(R.string.test_nozzle), stringResource(R.string.test_nozzle_sub), tonal = highlightNozzle) { vm.printNozzleCheck() }
             Note(stringResource(R.string.tool_test_note))
         }
     }
@@ -336,6 +345,16 @@ fun HistoryScreen(vm: AppViewModel, onClose: () -> Unit) {
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     SubPage(stringResource(R.string.tool_history), onClose) {
         if (history.isEmpty()) { EmptyState(Icons.Outlined.History, stringResource(R.string.history_empty)); return@SubPage }
+        val okJobs = history.filter { it.ok }
+        val totalSheets = okJobs.sumOf { it.sheets }
+        val totalSides = okJobs.sumOf { it.sides }
+        Group {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                StatCell(totalSheets.toString(), stringResource(R.string.history_stats_sheets), Modifier.weight(1f))
+                StatCell(totalSides.toString(), stringResource(R.string.history_stats_sides), Modifier.weight(1f))
+                StatCell(okJobs.size.toString(), stringResource(R.string.history_stats_jobs), Modifier.weight(1f))
+            }
+        }
         OutlinedButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.history_clear)) }
         history.forEach { h ->
             Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -365,6 +384,14 @@ fun HistoryScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
+@Composable
+private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+}
+
 // ---------------------------------------------------------------- settings
 
 @Composable
@@ -391,6 +418,15 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 NumberSetting(stringResource(R.string.set_dry_photo), s.inkDryDelaySecondsPhoto, 0..900, 30) { v -> vm.updateAppSettings { it.copy(inkDryDelaySecondsPhoto = v) } }
             }
+
+            SectionTitle(stringResource(R.string.set_printing))
+            PrintFlowGroup(vm, s)
+
+            SectionTitle(stringResource(R.string.set_scans))
+            ScanAutoSaveGroup(vm, s)
+
+            SectionTitle(stringResource(R.string.set_ink_cost))
+            InkPriceGroup(vm, s.inkPrices)
 
             SectionTitle(stringResource(R.string.set_general))
             Group {
@@ -428,6 +464,9 @@ fun SettingsScreen(vm: AppViewModel, modifier: Modifier) {
                     }
                 }
             }
+
+            SectionTitle(stringResource(R.string.set_backup))
+            SettingsBackupGroup(vm)
 
             SectionTitle(stringResource(R.string.set_diag))
             DiagnosticsGroup(s)

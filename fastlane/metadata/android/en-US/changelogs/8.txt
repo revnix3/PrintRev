@@ -1,0 +1,5 @@
+- Camera colour calibration: print the 24-patch target, photograph it in daylight, and auto-tune sliders (ΔE2000)
+- Community printer database (printers/*.json) with ink yields, notes and one-tap privacy-safe report sharing
+- Settings backup & restore (JSON) for migrating across phones or release/F-Droid builds
+- Quick note & clipboard printing, plus Checklist, Weekly planner and Handwriting templates
+- Queue preset chips, active queue badge, and print history statistics

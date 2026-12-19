@@ -4,7 +4,9 @@ labels: [printer]
 body:
   - type: markdown
     attributes:
-      value: Reports from printers other than the Canon G3410 are the most useful thing you can send right now.
+      value: >
+        Reports from printers other than the Canon G3410 are the most useful thing you can send right now.
+        Tip: on the **Printers** tab in PrintRev, tap **Share report** on your printer card to generate the technical block automatically.
   - type: input
     id: model
     attributes:
@@ -16,7 +18,7 @@ body:
     id: found
     attributes:
       label: Was the printer found by itself?
-      options: ["Yes", "Only after adding the IP address", "No"]
+      options: ["Yes", "Only after adding the IP address", "Over USB cable (OTG)", "No"]
     validations:
       required: true
   - type: checkboxes
@@ -28,8 +30,15 @@ body:
         - label: Printing a photo
         - label: Borderless photo
         - label: Two-sided by hand
-        - label: Scanning
+        - label: Scanning (eSCL or WSD)
         - label: Ink levels shown
+        - label: USB cable (IPP-over-USB)
+  - type: textarea
+    id: report_json
+    attributes:
+      label: App printer report (optional)
+      description: Paste the block from "Share report" on your printer card in PrintRev, if you have it.
+      render: json
   - type: textarea
     id: notes
     attributes:
@@ -39,4 +48,4 @@ body:
     id: version
     attributes:
       label: PrintRev version
-      placeholder: "0.4.0"
+      placeholder: "0.8.0"

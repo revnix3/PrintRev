@@ -16,6 +16,9 @@ import com.printrev.ipp.TofuTrust
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -32,6 +35,7 @@ class AppContainer(val app: Application) {
     val scans = JsonStore(app, "scan_stack.json", ScanStack.serializer(), ScanStack())
     val pins = JsonStore(app, "tls_pins.json", MapSerializer(String.serializer(), String.serializer()), emptyMap())
     val tofu = TofuTrust(pins.value.toMutableMap()) { host, pin -> pins.update { it + (host to pin) } }
+    val printerDb = com.printrev.app.data.AssetPrinterDb.load(app)
     val discovery = PrinterDiscovery(app)
     val engine = PrintEngine(app, this)
 }
@@ -49,6 +53,23 @@ class PrintRevApp : Application() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_PRINT, getString(R.string.channel_print), NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ACTION, getString(R.string.channel_action), NotificationManager.IMPORTANCE_HIGH))
         }
+        // Home-screen widget follows the queue and the chosen printer.
+        container.scope.launch {
+            container.queue.flow.map { q -> Triple(q.items.map { it.status }, q.printerId, q.paused) }
+                .distinctUntilChanged()
+                .collect { com.printrev.app.system.QueueWidget.updateAll(this@PrintRevApp) }
+        }
+        com.printrev.app.system.MaintenanceWorker.schedule(this)
+        // A cable printer that is unplugged ends its bridge; the next print opens a new one.
+        val detach = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                com.printrev.app.usb.UsbBridge.closeAll()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, detach, android.content.IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+        )
     }
 
     companion object {

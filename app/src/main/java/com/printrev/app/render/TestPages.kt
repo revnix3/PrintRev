@@ -21,9 +21,12 @@ object TestPages {
     const val COLOR_CHECK = "colorcheck"
     const val RING = "ring"
     const val CAL_CHART = "calchart"
+    const val CAM_CAL = "camcal"
+    const val NOZZLE = "nozzle"
 
     /** Pages that test colour: printed without any saved colour profile on top. */
-    fun isCalibration(uri: String): Boolean = uri.startsWith("printrev://test/$RING") || uri.startsWith("printrev://test/$CAL_CHART")
+    fun isCalibration(uri: String): Boolean =
+        uri.startsWith("printrev://test/$RING") || uri.startsWith("printrev://test/$CAL_CHART") || uri.startsWith("printrev://test/$CAM_CAL")
 
     private fun adjArgs(a: ColorAdjustments) =
         "b=${a.brightness}&c=${a.contrast}&s=${a.saturation}&gm=${a.gamma}&r=${a.redGain}&g=${a.greenGain}&bl=${a.blueGain}&bp=${a.blackPoint}"
@@ -83,8 +86,52 @@ object TestPages {
                 val rtl = uri.getQueryParameter("rtl") == "1"
                 Drawn(n, wMm, hMm) { c, _, w, h -> Templates.draw(c, name, w, h, wMm, hMm, sp, rtl) }
             }
+            NOZZLE -> Drawn(1, 210.0, 297.0) { c, _, w, h -> nozzleCheck(c, w, h) }
+            CAM_CAL -> Drawn(1, 210.0, 297.0) { c, _, w, h -> CalChart.drawCameraTarget(c, w, h) }
             else -> Drawn(1, 210.0, 297.0) { c, _, w, h -> ruler(c, w, h) }
         }
+    }
+
+    /**
+     * Nozzle check in the style of a printer's own: for each ink a fan of fine lines (a gap or a broken
+     * line means a blocked nozzle) and a small patch. Kept to the top of the page and to thin lines so the
+     * regular print that keeps the head from drying uses little ink.
+     */
+    private fun nozzleCheck(c: Canvas, w: Int, h: Int) {
+        val mm = w / 210f
+        val inks = listOf(
+            "C" to Color.rgb(0, 255, 255), "M" to Color.rgb(255, 0, 255),
+            "Y" to Color.rgb(255, 255, 0), "K" to Color.BLACK,
+        )
+        val title = paint(size = 6 * mm).apply { isFakeBoldText = true }
+        val text = paint(size = 3.4f * mm)
+        c.drawText("PrintRev nozzle check / فحص الفوهات", 20 * mm, 22 * mm, title)
+        val top = 32 * mm
+        val boxW = 38 * mm; val boxH = 16 * mm
+        inks.forEachIndexed { i, (name, color) ->
+            val x0 = 20 * mm + i * (boxW + 4 * mm)
+            val thin = paint(color, stroke = max(1f, 0.12f * mm))
+            // Staircase of short lines, one step per nozzle group: easy to see a missing step.
+            val steps = 24
+            for (k in 0 until steps) {
+                val x = x0 + k * (boxW / steps)
+                val y = top + (k % 6) * (boxH / 8)
+                c.drawLine(x, y, x + boxW / steps * 0.85f, y, thin)
+            }
+            // Grid of fine vertical lines.
+            for (k in 0..30) {
+                val x = x0 + k * (boxW / 30)
+                c.drawLine(x, top + boxH * 0.85f, x, top + boxH * 1.6f, thin)
+            }
+            // Small patch for the colour itself.
+            c.drawRect(x0, top + boxH * 1.8f, x0 + 10 * mm, top + boxH * 1.8f + 6 * mm, paint(color))
+            c.drawText(name, x0 + 12 * mm, top + boxH * 1.8f + 5 * mm, text)
+        }
+        val y = top + boxH * 2.6f + 10 * mm
+        c.drawText("Lines should be complete and patches even. Gaps or streaks: run the printer's own cleaning,", 20 * mm, y, text)
+        c.drawText("then print this page again. Printing something every few days keeps the ink from drying.", 20 * mm, y + 5 * mm, text)
+        c.drawText("يجب أن تكون الخطوط كاملة والمربعات متساوية. إن ظهرت فجوات فشغّل تنظيف الرأس من الطابعة ثم أعد الطباعة.", 20 * mm, y + 13 * mm, text)
+        c.drawText("الطباعة كل بضعة أيام تمنع الحبر من الجفاف في الرأس.", 20 * mm, y + 18 * mm, text)
     }
 
     private class Drawn(

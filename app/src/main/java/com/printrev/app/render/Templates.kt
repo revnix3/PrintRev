@@ -18,15 +18,19 @@ object Templates {
     const val RULER_FRAME = "tpl_ruler"
     const val MUSIC = "tpl_music"
     const val CORNELL = "tpl_cornell"
+    const val CHECKLIST = "tpl_checklist"
+    const val WEEKLY = "tpl_weekly"
+    const val HANDWRITING = "tpl_handwriting"
 
-    val all = listOf(LINED, GRAPH, DOTS, ISOMETRIC, RULER_FRAME, MUSIC, CORNELL)
+    val all = listOf(LINED, CHECKLIST, WEEKLY, CORNELL, GRAPH, DOTS, ISOMETRIC, HANDWRITING, MUSIC, RULER_FRAME)
 
     /** Spacing in mm offered for each template (first = default); empty means fixed layout. */
     fun spacings(kind: String): List<Double> = when (kind) {
-        LINED, CORNELL -> listOf(8.0, 7.0, 6.0, 10.0)
+        LINED, CORNELL, CHECKLIST -> listOf(8.0, 7.0, 6.0, 10.0)
         GRAPH -> listOf(5.0, 10.0, 2.0)
         DOTS -> listOf(5.0, 4.0, 10.0)
         ISOMETRIC -> listOf(5.0, 10.0)
+        HANDWRITING -> listOf(12.0, 10.0, 15.0)
         MUSIC -> listOf(2.0, 2.5, 1.75)
         else -> emptyList()
     }
@@ -117,6 +121,62 @@ object Templates {
                     for (l in 0..4) hLine(top + l * sp, 14f, W - 14f, p)
                     vLine(14f, top, top + staff, p); vLine(W - 14f, top, top + staff, p)
                     top += staff + gap
+                }
+            }
+            CHECKLIST -> {
+                val p = line(GREY, thin)
+                val boxPaint = line(0xFF8C8881.toInt(), thin * 1.15f)
+                hLine(20f, 12f, W - 12f, line(GREY, thin * 1.6f))
+                val boxSize = (sp * 0.48f).coerceIn(3.0f, 4.8f)
+                var y = 30f
+                while (y <= H - 12f) {
+                    val bx = if (rtl) W - 13f - boxSize else 13f
+                    val by = y - boxSize - 0.6f
+                    c.drawRoundRect(bx * k, by * k, (bx + boxSize) * k, (by + boxSize) * k, 0.7f * k, 0.7f * k, boxPaint)
+                    val lx0 = if (rtl) 12f else 13f + boxSize + 3f
+                    val lx1 = if (rtl) W - 13f - boxSize - 3f else W - 12f
+                    hLine(y, lx0, lx1, p)
+                    y += sp
+                }
+            }
+            WEEKLY -> {
+                val frame = line(GREY, thin * 1.3f)
+                val rule = line(GREY_LIGHT, hair)
+                val m = 12f
+                val headerY = 21f
+                hLine(headerY, m, W - m, line(GREY, thin * 1.6f))
+                val gap = 4f
+                val colW = (W - 2 * m - gap) / 2f
+                val topY = headerY + 4f
+                val rowH = (H - topY - m - 3 * gap) / 4f
+                for (r in 0..3) {
+                    for (col in 0..1) {
+                        val realCol = if (rtl) 1 - col else col
+                        val x0 = m + realCol * (colW + gap)
+                        val y0 = topY + r * (rowH + gap)
+                        c.drawRoundRect(x0 * k, y0 * k, (x0 + colW) * k, (y0 + rowH) * k, 1.5f * k, 1.5f * k, frame)
+                        hLine(y0 + 7f, x0, x0 + colW, frame)
+                        var ly = y0 + 14f
+                        while (ly <= y0 + rowH - 4f) {
+                            hLine(ly, x0 + 3f, x0 + colW - 3f, rule)
+                            ly += 7f
+                        }
+                    }
+                }
+            }
+            HANDWRITING -> {
+                val topBottom = line(GREY_LIGHT, hair)
+                val mid = line(GREY, hair, dashed = true)
+                val base = line(0xFF8C8881.toInt(), thin * 1.2f)
+                val band = sp.coerceAtLeast(8f)
+                val gap = band * 0.55f
+                var y = 22f
+                while (y + band <= H - 12f) {
+                    hLine(y, 12f, W - 12f, topBottom)
+                    hLine(y + band * 0.35f, 12f, W - 12f, mid)
+                    hLine(y + band * 0.72f, 12f, W - 12f, base)
+                    hLine(y + band, 12f, W - 12f, topBottom)
+                    y += band + gap
                 }
             }
             RULER_FRAME -> rulerFrame(c, k, W, H, thin, hair)

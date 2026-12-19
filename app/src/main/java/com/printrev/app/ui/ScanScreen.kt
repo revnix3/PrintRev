@@ -127,7 +127,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDuplex: () -> Unit, openPrinters: () -> Unit) {
+fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDuplex: () -> Unit, openPrinters: () -> Unit, autoCamera: Boolean = false, onAutoCameraDone: () -> Unit = {}) {
     val ctx = LocalContext.current
     val stack by vm.stack.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
@@ -147,7 +147,8 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val u = pendingCamera
-        if (ok && u != null) vm.importImages(listOf(Uri.parse(u)), "camera")
+        // Camera photos go through the corner check (page found, straightened and cleaned) before joining the stack.
+        if (ok && u != null) vm.startDocCapture(Uri.parse(u))
         pendingCamera = null
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris -> vm.importImages(uris, "gallery") }
@@ -160,6 +161,19 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
         pendingCamera = uri.toString()
         try { camera.launch(uri) } catch (_: Exception) { pendingCamera = null; app.notify(UiMessage("err_no_camera")) }
     }
+    // Opened from the quick-settings tile or the widget: go straight to the camera.
+    LaunchedEffect(autoCamera) { if (autoCamera) { openCamera(); onAutoCameraDone() } }
+    val capture by vm.capture.collectAsStateWithLifecycle()
+    capture?.let { cap ->
+        DocCropDialog(
+            cap,
+            onFilter = { vm.setCaptureFilter(it) },
+            onKeep = { vm.finishDocCapture(it) },
+            onRetake = { vm.cancelDocCapture(); openCamera() },
+            onCancel = { vm.cancelDocCapture() },
+        )
+    }
+
     fun share() = vm.pdfForSharing { uri ->
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.scan_share)))

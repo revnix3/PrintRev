@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tiles, widget, print service, camera scan, USB, maintenance, ink cost and per-printer settings. -->
+<resources>
+    <!-- Quick Settings tiles and home-screen widget -->
+    <string name="tile_print">Print files</string>
+    <string name="tile_scan">Scan document</string>
+    <string name="w_label">PrintRev queue</string>
+    <string name="w_description">See the print queue and start printing or scanning</string>
+    <string name="w_print">Print</string>
+    <string name="w_scan">Scan</string>
+    <string name="w_printing">Printing: %1$s</string>
+    <string name="w_empty">Queue is empty</string>
+    <string name="w_no_printer">No printer chosen</string>
+    <plurals name="w_needs_you">
+        <item quantity="one">%1$d job needs you</item>
+        <item quantity="other">%1$d jobs need you</item>
+    </plurals>
+    <plurals name="w_waiting">
+        <item quantity="one">%1$d job waiting</item>
+        <item quantity="other">%1$d jobs waiting</item>
+    </plurals>
+
+    <!-- Android print service (print from any app) -->
+    <string name="ps_printer_name">%1$s (PrintRev)</string>
+    <string name="ps_queue_only">PrintRev queue</string>
+    <string name="ps_queue_only_desc">Keeps the job in PrintRev so you can print it later</string>
+    <string name="ps_err_no_data">The app sent nothing to print</string>
+    <string name="ps_err_copy">PrintRev couldn\'t take this job</string>
+    <string name="ps_toast_printing">Sent to PrintRev, printing now</string>
+    <string name="ps_toast_queued">Added to the PrintRev queue</string>
+    <string name="ps_toast_duplex">Added to PrintRev: two-sided printing opens next</string>
+
+    <!-- Camera document scan -->
+    <string name="doc_title">Document edges</string>
+    <string name="doc_found">Page found. Drag a corner to adjust it.</string>
+    <string name="doc_not_found">No page edges found. Drag the corners onto the page, or keep the whole photo.</string>
+    <string name="doc_preview">Preview</string>
+    <string name="doc_edit_corners">Edit corners</string>
+    <string name="doc_retake">Retake</string>
+    <string name="doc_whole_photo">Whole photo</string>
+    <string name="doc_keep">Keep</string>
+    <string name="doc_f_original">Original</string>
+    <string name="doc_f_document">Document</string>
+    <string name="doc_f_gray">Grey</string>
+    <string name="doc_f_bw">Black and white</string>
+
+    <!-- Duplex flip animation -->
+    <string name="dx_flip_anim_1">1. Take the stack as it came out</string>
+    <string name="dx_flip_anim_2">2. Turn it over like a book page</string>
+    <string name="dx_flip_anim_3">3. Put it back in the rear tray, blank side up</string>
+    <string name="dx_flip_anim_tap">Tap to pause</string>
+    <string name="dx_flip_anim_paused">Paused. Tap to play</string>
+    <string name="dx_flip_blank">blank</string>
+    <string name="dx_flip_anim_desc">Animation: the printed stack turns over like a book page and goes back into the rear tray</string>
+
+    <!-- Page picker -->
+    <string name="pick_pages_button">Choose pages (%1$d)</string>
+    <string name="pick_pages_title">Choose pages</string>
+    <string name="pick_pages_none">None</string>
+    <string name="pick_pages_count">%1$d of %2$d pages chosen</string>
+
+    <!-- Ink cost -->
+    <string name="ink_cost_line">Ink: about %1$s %2$s (black %3$s, colour %4$s)</string>
+    <string name="set_ink_cost">Ink cost</string>
+    <string name="set_ink_black">Black bottle price</string>
+    <string name="set_ink_color">Colour bottle price</string>
+    <string name="set_ink_currency">Currency</string>
+    <string name="set_ink_sub">A rough guide from Canon\'s page yields (black %1$d pages, each colour %2$d pages at 5%% coverage). Real use depends on the picture and on head cleaning.</string>
+
+    <!-- Nozzle check and maintenance -->
+    <string name="test_nozzle">Nozzle check</string>
+    <string name="test_nozzle_sub">A light page that shows blocked nozzles. Printing it now and then keeps the ink from drying.</string>
+    <string name="testname_nozzle">Nozzle check</string>
+    <string name="msg_nozzle_sent">Nozzle check added. Look for gaps in the fine lines.</string>
+    <string name="maint_title">Time for a nozzle check</string>
+    <plurals name="maint_text">
+        <item quantity="one">The printer hasn\'t printed for %1$d day. A light check page keeps the ink from drying. Tap to open it.</item>
+        <item quantity="other">The printer hasn\'t printed for %1$d days. A light check page keeps the ink from drying. Tap to open it.</item>
+    </plurals>
+    <string name="set_maint_days">Remind after (days without printing)</string>
+
+    <!-- Settings -->
+    <string name="set_printing">Printing</string>
+    <string name="set_sheet_pause">Pause between sheets</string>
+    <string name="set_sheet_pause_sub">Sends one sheet at a time and waits, so wet ink settles before the next sheet lands on it.</string>
+    <string name="set_system_start">Print jobs from other apps at once</string>
+    <string name="set_system_start_sub">When off, they wait in the queue until you press print</string>
+    <string name="set_system_print">Android print settings</string>
+    <string name="set_system_print_sub">Turn on the PrintRev service there so every app can print through it.</string>
+    <string name="set_scans">Scans</string>
+    <string name="set_autosave">Save scans to a folder</string>
+    <string name="set_autosave_off">Off</string>
+    <string name="set_autosave_folder_unnamed">Chosen folder</string>
+    <string name="set_autosave_format">Save as</string>
+    <string name="set_autosave_pdf">One PDF</string>
+    <string name="set_autosave_jpeg">JPEG per page</string>
+    <string name="set_autosave_pick">Choose folder</string>
+    <string name="set_autosave_change">Change folder</string>
+    <string name="set_autosave_stop">Stop saving</string>
+    <string name="set_autosave_sub">Pick a folder that Nextcloud or Syncthing syncs, and your scans reach your computer by themselves.</string>
+    <string name="msg_err_autosave">Couldn\'t save the scan to the chosen folder. Choose it again in Settings.</string>
+    <string name="off">Off</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="days_short">%1$d d</string>
+
+    <!-- Per-printer settings -->
+    <string name="printer_defaults_on">Uses its own starting settings</string>
+    <string name="printer_defaults_off">Uses the general settings</string>
+    <string name="printer_defaults_save">Keep current settings for this printer</string>
+    <string name="printer_defaults_clear">Forget</string>
+    <string name="msg_printer_defaults_saved">Saved. This printer starts with these settings.</string>
+    <string name="msg_printer_defaults_cleared">This printer now uses the general settings</string>
+
+    <!-- USB cable -->
+    <string name="usb_found">On the USB cable</string>
+    <string name="usb_tap_to_add">Tap to add. Android will ask to allow access.</string>
+    <string name="msg_err_usb_permission">PrintRev wasn\'t allowed to use the USB printer</string>
+    <string name="msg_err_usb_unplugged">The USB printer isn\'t connected</string>
+    <string name="msg_err_usb_busy">The USB printer is busy with another app</string>
+
+    <!-- Printing notification -->
+    <string name="notif_sheet_pause">Waiting %1$d s before the next sheet</string>
+
+    <!-- Community printer database & report export -->
+    <string name="pdb_title">Printer database</string>
+    <string name="pdb_subtitle">Community profiles bundled in PrintRev (no drivers needed). Send a report from your printer card to add yours.</string>
+    <string name="pdb_status_tested">Tested</string>
+    <string name="pdb_status_reported">Community report</string>
+    <string name="pdb_status_reference">Reference specs</string>
+    <string name="pdb_status_partial">Partial</string>
+    <string name="pdb_ink_line">%1$s · %2$d black / %3$d colour pages</string>
+    <string name="pdb_use_yields">Use %1$s yields</string>
+    <string name="pdb_share_report">Share report</string>
+    <string name="pdb_open_issue">Submit printer report on GitHub</string>
+    <string name="set_ink_black_yield">Black yield (pages)</string>
+    <string name="set_ink_color_yield">Colour yield (pages)</string>
+    <string name="msg_ink_yields_applied">Updated ink yields for this printer</string>
+
+    <!-- Camera-based colour calibration -->
+    <string name="camcal_title">Camera calibration</string>
+    <string name="camcal_sum">Print the 24-patch target, photograph it, and auto-tune sliders</string>
+    <string name="camcal_intro">1. Print the 24-patch camera target on your chosen paper.\n2. Let it dry for a minute, lay it flat in even daylight (no flash), and photograph the whole sheet.</string>
+    <string name="camcal_print_target">Print target</string>
+    <string name="camcal_take_photo">Photograph</string>
+    <string name="camcal_pick_photo">From gallery</string>
+    <string name="camcal_align_title">Align target corners</string>
+    <string name="camcal_align_hint">Place the 4 dots on the outer corners of the printed A4 sheet.</string>
+    <string name="camcal_analyze">Measure colours</string>
+    <string name="camcal_result_ok">Measured ΔE2000: %1$.1f → %2$.1f. Sliders updated — review the preview or save as a profile.</string>
+    <string name="camcal_warn_glare">Strong reflection or clipping detected on paper white; retake without flash in softer light for better accuracy.</string>
+    <string name="camcal_warn_dark">Photo is quite dim; brighter even daylight gives cleaner readings.</string>
+    <string name="msg_camcal_sent">Camera calibration target sent to the printer</string>
+    <string name="msg_camcal_applied">Camera calibration applied to sliders</string>
+    <string name="msg_err_camcal_unrecognized">Could not read the 24-patch target. Check that all 4 corners frame the printed target sheet.</string>
+    <string name="testname_camcal">Camera colour target</string>
+
+    <!-- Extra paper templates -->
+    <string name="tpl_checklist">Checklist</string>
+    <string name="tpl_weekly">Weekly planner</string>
+    <string name="tpl_handwriting">Handwriting</string>
+
+    <!-- Settings backup & restore -->
+    <string name="set_backup">Backup and restore</string>
+    <string name="set_backup_sub">Exports printers, two-sided calibration, colour profiles, presets, ink prices and appearance to a JSON file — handy when switching to a release-signed APK or a new phone.</string>
+    <string name="set_backup_export">Export backup</string>
+    <string name="set_backup_import">Restore backup</string>
+    <string name="msg_backup_saved">Settings backup saved</string>
+    <string name="msg_backup_restored">Settings restored from backup</string>
+    <string name="msg_err_backup_invalid">That file is not a valid PrintRev backup</string>
+
+    <!-- Quick note & clipboard printing -->
+    <string name="qnote_button">Note</string>
+    <string name="qnote_title">Quick note to print</string>
+    <string name="qnote_heading">Title (optional)</string>
+    <string name="qnote_body">Write or paste text…</string>
+    <string name="qnote_paste">Paste clipboard</string>
+    <string name="qnote_checklist">Format lines as checklist boxes</string>
+    <string name="qnote_add">Add to queue</string>
+    <string name="qnote_default_name">Note</string>
+    <string name="msg_note_added">Note added to the print queue</string>
+
+    <!-- History statistics & queue bar polish -->
+    <string name="history_stats_sheets">Sheets printed</string>
+    <string name="history_stats_sides">Sides</string>
+    <string name="history_stats_jobs">Completed jobs</string>
+    <string name="hero_tap_printer">Tap to choose or add a printer</string>
+</resources>

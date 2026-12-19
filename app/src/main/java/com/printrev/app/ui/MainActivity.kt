@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +28,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.printrev.app.system.AppActions
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Layers
@@ -36,8 +41,11 @@ import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -58,6 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.printrev.app.R
 
 enum class Tab { QUEUE, SCAN, PRINTERS, TOOLS, SETTINGS }
+
+/** In-app action: open the Printers tab (after a USB printer was plugged in). */
+const val ACTION_OPEN_PRINTERS = "com.printrev.app.action.OPEN_PRINTERS"
 
 /** Full-screen pages opened on top of the tabs. */
 sealed class Page {
@@ -95,6 +106,9 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun handleShare(intent: Intent?) {
         intent ?: return
+        // Quick-settings tiles, the widget and notifications open the app at a given place.
+        if (intent.action in AppActions.ALL) { vm.requestAction(intent.action!!); return }
+        if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) { vm.usbAttached(); return }
         val uris: List<Uri> = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(
                 if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM),
@@ -117,12 +131,25 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
-    var tab by rememberSaveable { mutableStateOf(Tab.QUEUE) }
+    // Tabs sit side by side: swipe between them, or tap the bar.
+    val pager = rememberPagerState { Tab.entries.size }
+    val scope = rememberCoroutineScope()
+    val tab = Tab.entries[pager.currentPage]
+    fun goTo(t: Tab) { scope.launch { pager.animateScrollToPage(t.ordinal) } }
     var page by remember { mutableStateOf<Page?>(null) }
+    var autoCamera by remember { mutableStateOf(false) }
+    var nozzleHint by remember { mutableStateOf(false) }
+    val action by vm.pendingAction.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.addUris(uris, copy = false)
+    }
     val snackbar = remember { SnackbarHostState() }
     val message by vm.message.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val duplex by vm.duplex.collectAsStateWithLifecycle()
+    val queue by vm.queue.collectAsStateWithLifecycle()
+    val activeJobs = queue.items.count { it.status != com.printrev.core.model.JobStatus.DONE && it.status != com.printrev.core.model.JobStatus.CANCELLED }
+    val needsAttention = queue.items.any { it.status == com.printrev.core.model.JobStatus.NEEDS_USER || it.status == com.printrev.core.model.JobStatus.FAILED }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     LaunchedEffect(message) {
@@ -132,6 +159,20 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
     LaunchedEffect(duplex.active) { if (duplex.active && page == null) page = Page.Duplex }
 
     BackHandler(enabled = page != null) { page = null }
+
+    LaunchedEffect(action) {
+        val a = action ?: return@LaunchedEffect
+        // requestScrollToPage works even while a full-screen page hides the tabs.
+        when (a) {
+            AppActions.PICK_FILES -> { page = null; pager.requestScrollToPage(Tab.QUEUE.ordinal); picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) }
+            AppActions.SCAN_DOC -> { page = null; pager.requestScrollToPage(Tab.SCAN.ordinal); autoCamera = true }
+            AppActions.OPEN_QUEUE -> { if (page !is Page.Duplex) page = null; pager.requestScrollToPage(Tab.QUEUE.ordinal) }
+            AppActions.OPEN_DUPLEX -> page = Page.Duplex
+            AppActions.NOZZLE_CHECK -> { page = null; nozzleHint = true; pager.requestScrollToPage(Tab.TOOLS.ordinal) }
+            ACTION_OPEN_PRINTERS -> { page = null; pager.requestScrollToPage(Tab.PRINTERS.ordinal) }
+        }
+        vm.consumeAction()
+    }
 
     // Pages slide in from the reading end (right in Arabic) and fade back to the tabs.
     AnimatedContent(
@@ -154,22 +195,25 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
             null -> Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) {
-                        NavItem(tab == Tab.QUEUE, Icons.Filled.Layers, Icons.Outlined.Layers, stringResource(R.string.tab_queue)) { tab = Tab.QUEUE }
-                        NavItem(tab == Tab.SCAN, Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, stringResource(R.string.tab_scan)) { tab = Tab.SCAN }
-                        NavItem(tab == Tab.PRINTERS, Icons.Filled.Print, Icons.Outlined.Print, stringResource(R.string.tab_printers)) { tab = Tab.PRINTERS }
-                        NavItem(tab == Tab.TOOLS, Icons.Filled.Build, Icons.Outlined.Build, stringResource(R.string.tab_tools)) { tab = Tab.TOOLS }
-                        NavItem(tab == Tab.SETTINGS, Icons.Filled.Settings, Icons.Outlined.Settings, stringResource(R.string.tab_settings)) { tab = Tab.SETTINGS }
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        NavItem(tab == Tab.QUEUE, Icons.Filled.Layers, Icons.Outlined.Layers, stringResource(R.string.tab_queue),
+                            badge = activeJobs, badgeError = needsAttention) { goTo(Tab.QUEUE) }
+                        NavItem(tab == Tab.SCAN, Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, stringResource(R.string.tab_scan)) { goTo(Tab.SCAN) }
+                        NavItem(tab == Tab.PRINTERS, Icons.Filled.Print, Icons.Outlined.Print, stringResource(R.string.tab_printers)) { goTo(Tab.PRINTERS) }
+                        NavItem(tab == Tab.TOOLS, Icons.Filled.Build, Icons.Outlined.Build, stringResource(R.string.tab_tools)) { goTo(Tab.TOOLS) }
+                        NavItem(tab == Tab.SETTINGS, Icons.Filled.Settings, Icons.Outlined.Settings, stringResource(R.string.tab_settings)) { goTo(Tab.SETTINGS) }
                     }
                 },
             ) { pad ->
                 val m = Modifier.padding(pad)
-                Crossfade(targetState = tab, animationSpec = tween(200), label = "tabs") { t ->
-                    when (t) {
-                        Tab.QUEUE -> QueueScreen(vm, m, openSettings = { page = Page.JobSettings(it) }, openDuplex = { page = Page.Duplex }, openScan = { tab = Tab.SCAN }, openEditor = { page = Page.Editor(it) })
-                        Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { tab = Tab.PRINTERS })
+                HorizontalPager(pager, beyondViewportPageCount = 0, key = { Tab.entries[it].name }) { i ->
+                    when (Tab.entries[i]) {
+                        Tab.QUEUE -> QueueScreen(vm, m, openSettings = { page = Page.JobSettings(it) }, openDuplex = { page = Page.Duplex },
+                            openScan = { goTo(Tab.SCAN) }, openEditor = { page = Page.Editor(it) }, openPrinters = { goTo(Tab.PRINTERS) })
+                        Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { goTo(Tab.PRINTERS) },
+                            autoCamera = autoCamera, onAutoCameraDone = { autoCamera = false })
                         Tab.PRINTERS -> PrintersScreen(vm, m)
-                        Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { tab = Tab.SCAN }, openTemplates = { page = Page.Templates })
+                        Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint)
                         Tab.SETTINGS -> SettingsScreen(vm, m)
                     }
                 }
@@ -179,10 +223,29 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel) {
 }
 
 @Composable
-private fun RowScope.NavItem(selected: Boolean, on: ImageVector, off: ImageVector, label: String, onClick: () -> Unit) {
+private fun RowScope.NavItem(
+    selected: Boolean,
+    on: ImageVector,
+    off: ImageVector,
+    label: String,
+    badge: Int = 0,
+    badgeError: Boolean = false,
+    onClick: () -> Unit,
+) {
     NavigationBarItem(
         selected = selected, onClick = onClick,
-        icon = { Icon(if (selected) on else off, contentDescription = null) },
+        icon = {
+            if (badge > 0) {
+                BadgedBox(badge = {
+                    Badge(
+                        containerColor = if (badgeError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        contentColor = if (badgeError) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+                    ) { Text(if (badge > 99) "99+" else badge.toString()) }
+                }) { Icon(if (selected) on else off, contentDescription = null) }
+            } else {
+                Icon(if (selected) on else off, contentDescription = null)
+            }
+        },
         label = { Text(label, maxLines = 1) },
     )
 }

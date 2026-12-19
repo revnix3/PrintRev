@@ -103,4 +103,9 @@ data class SavedPrinter(
     val scanner: ScannerInfo? = null,
     /** When the app last looked for the scanner (ms); 0 = never. */
     val scannerCheckedAt: Long = 0,
-)
+    /** This printer's own starting settings for new jobs (paper, type, quality...), or null to use the app's defaults. */
+    val defaultSettings: PrintSettings? = null,
+) {
+    /** True for a printer on a USB cable (IPP over USB), whose uri is usb://vendor-product/serial. */
+    val isUsb: Boolean get() = uri.startsWith("usb://")
+}

@@ -1,0 +1,31 @@
+{
+  "id": "maker-model-name",
+  "name": "Maker Model Name",
+  "match": ["text from printer-make-and-model"],
+  "status": "reported",
+  "print": {
+    "works": true,
+    "borderless": "none"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "FORWARD",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "Bottle or cartridge name",
+    "blackYieldPages": 1000,
+    "colorYieldPages": 1000
+  },
+  "notes": {
+    "en": "One or two short lines in plain words.",
+    "ar": "سطر أو سطران بكلمات بسيطة."
+  },
+  "reports": ["https://github.com/weebos2/printrev/issues/0"],
+  "testedVersion": "0.8.0"
+}

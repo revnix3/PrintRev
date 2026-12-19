@@ -2,6 +2,7 @@ package com.printrev.core.model
 
 import com.printrev.core.color.ColorProfile
 import com.printrev.core.duplex.PaperPathProfile
+import com.printrev.core.ink.InkPrices
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -24,9 +25,22 @@ data class AppSettings(
     val theme: ThemePrefs = ThemePrefs(),
     /** The "Completed" section of the queue starts folded. */
     val completedCollapsed: Boolean = true,
+    /** Days without printing before a nozzle-check reminder (2 to 60; switched by maintenanceReminder). Ink in an unused G3410 head dries in about a week or two. */
+    val maintenanceIntervalDays: Int = 7,
+    /** When the last nozzle-check reminder went out (ms), so one idle spell gives one reminder. */
+    val lastMaintenanceReminder: Long = 0,
+    /** Where finished scans are saved by themselves (a folder picked with the system picker; null = off). */
+    val scanAutoSave: ScanAutoSave = ScanAutoSave(),
+    /** What the user's ink costs, for the cost estimate in the job sheet. */
+    val inkPrices: InkPrices = InkPrices(),
+    /** Seconds to wait between sheets so the ink sets before the next sheet lands on it (0 = no pause). */
+    val sheetPauseSeconds: Int = 0,
+    /** A job sent from another app through Android printing: true = start printing at once, false = wait in the queue. */
+    val systemJobsStartAtOnce: Boolean = true,
 ) {
-    fun paperPathFor(printerId: String): PaperPathProfile =
-        paperPaths.firstOrNull { it.printerId == printerId } ?: PaperPathProfile.g3410Default(printerId)
+    /** The learned paper path, else [known] (from the printer database), else the G3410 guess. */
+    fun paperPathFor(printerId: String, known: PaperPathProfile? = null): PaperPathProfile =
+        paperPaths.firstOrNull { it.printerId == printerId } ?: known?.copy(printerId = printerId) ?: PaperPathProfile.g3410Default(printerId)
 
     fun profileFor(printerId: String?, mediaType: String, quality: PrintQuality): ColorProfile? =
         colorProfiles.firstOrNull { it.printerId == printerId && it.mediaType == mediaType && it.quality == quality.name }
@@ -39,6 +53,23 @@ data class AppSettings(
         )
     }
 }
+
+/**
+ * Auto-save of scans into a folder the user picked (for example a Nextcloud or Syncthing folder, so the scan
+ * reaches the computer by itself). The folder is kept as a document-tree URI with a persisted permission.
+ */
+@Serializable
+data class ScanAutoSave(
+    val treeUri: String? = null,
+    /** Name of the folder, shown in settings. */
+    val label: String = "",
+    val format: AutoSaveFormat = AutoSaveFormat.PDF,
+) {
+    val enabled: Boolean get() = treeUri != null
+}
+
+@Serializable
+enum class AutoSaveFormat { PDF, JPEG }
 
 @Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

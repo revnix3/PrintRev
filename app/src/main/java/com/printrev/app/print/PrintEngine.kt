@@ -71,7 +71,12 @@ class PreparedJob(
 
 class PrintEngine(private val context: Context, private val c: AppContainer) {
 
-    fun client(printer: SavedPrinter) = IppPrinterClient(URI(printer.uri), IppTransport(c.tofu))
+    /** Network printers are reached at their URI; a cable printer through a local bridge (see [UsbBridge]). */
+    fun client(printer: SavedPrinter): IppPrinterClient {
+        val uri = if (printer.isUsb) URI("ipp://127.0.0.1:" + com.printrev.app.usb.UsbBridge.portFor(context, printer.uri) + "/ipp/print")
+        else URI(printer.uri)
+        return IppPrinterClient(uri, IppTransport(c.tofu))
+    }
 
     fun printer(id: String?): SavedPrinter? {
         val s = c.settings.value

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Corner brackets around a page with lines: "scan a document". -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M2,2h6v2H4v4H2V2zM16,2h6v6h-2V4h-4V2zM2,16h2v4h4v2H2V16zM20,16h2v6h-6v-2h4V16zM7,6h10v12H7V6zM9,9v1.5h6V9H9zM9,12v1.5h6V12H9zM9,15v1.5h4V15H9z" />
+</vector>

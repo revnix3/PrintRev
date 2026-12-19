@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 
 /** Files and pixels of the scan stack: everything is kept as JPEG in the app's private storage. */
 object ScanImages {
-    private const val MAX_IMPORT_SIDE = 3508 // A4 long side at 300 dpi
+    internal const val MAX_IMPORT_SIDE = 3508 // A4 long side at 300 dpi
 
     fun dir(context: Context) = File(context.filesDir, "scans").apply { mkdirs() }
 
@@ -47,7 +47,7 @@ object ScanImages {
         return writePage(context, jpeg, dpi.coerceIn(72, 600), source)
     }
 
-    private fun writePage(context: Context, jpeg: ByteArray, dpi: Int, source: String): ScanPage {
+    internal fun writePage(context: Context, jpeg: ByteArray, dpi: Int, source: String): ScanPage {
         val info = Jpeg.info(jpeg) ?: throw IllegalStateException("not a JPEG")
         val f = File(dir(context), UUID.randomUUID().toString() + ".jpg")
         f.writeBytes(jpeg)
@@ -112,18 +112,18 @@ object ScanImages {
     private fun rotate(bmp: Bitmap, degrees: Int): Bitmap =
         Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
-    private fun downscale(bmp: Bitmap, maxSide: Int): Bitmap {
+    internal fun downscale(bmp: Bitmap, maxSide: Int): Bitmap {
         val long = max(bmp.width, bmp.height)
         if (long <= maxSide) return bmp
         val s = maxSide.toFloat() / long
         return Bitmap.createScaledBitmap(bmp, (bmp.width * s).roundToInt(), (bmp.height * s).roundToInt(), true)
     }
 
-    private fun encode(bmp: Bitmap, quality: Int): ByteArray =
+    internal fun encode(bmp: Bitmap, quality: Int): ByteArray =
         ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
 
     /** Decodes with the photo's EXIF orientation applied (ImageDecoder does it itself on Android 9+). */
-    private fun decodeUpright(context: Context, uri: Uri): Bitmap {
+    internal fun decodeUpright(context: Context, uri: Uri): Bitmap {
         val cr = context.contentResolver
         if (Build.VERSION.SDK_INT >= 28) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, uri)) { d, info, _ ->
