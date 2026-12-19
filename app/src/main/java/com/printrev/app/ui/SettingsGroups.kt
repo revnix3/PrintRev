@@ -147,6 +147,48 @@ fun InkPriceGroup(vm: AppViewModel, prices: InkPrices) {
     Note(stringResource(R.string.set_ink_sub, prices.blackYieldPages, prices.colorYieldPages))
 }
 
+/** The paper side of the cost: what a ream costs and how many sheets are in it. */
+@Composable
+fun PaperCostGroup(vm: AppViewModel, prices: InkPrices) {
+    Group {
+        var price by remember(prices.paperReamPrice) { mutableStateOf(priceText(prices.paperReamPrice)) }
+        var sheets by remember(prices.paperReamSheets) { mutableStateOf(prices.paperReamSheets.toString()) }
+        fun save() = vm.updateAppSettings {
+            it.copy(inkPrices = it.inkPrices.copy(paperReamPrice = price.toPrice(), paperReamSheets = sheets.toPrice().toInt().coerceIn(1, 10_000)))
+        }
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(price, { price = it; save() }, singleLine = true, modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.set_paper_ream_price)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(sheets, { sheets = it; if (it.toPrice() >= 1) save() }, singleLine = true, modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.set_paper_ream_sheets)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        }
+    }
+}
+
+/** A small price list: what one sheet costs in the four common ways of printing it. */
+@Composable
+fun SheetCostSummary(prices: InkPrices) {
+    if (!prices.isSet) { Note(stringResource(R.string.cost_fill_prices)); return }
+    fun fmt(v: Double) = String.format(java.util.Locale.getDefault(), if (v >= 100) "%.0f" else "%.1f", v) + " " + prices.currency
+    SectionTitle(stringResource(R.string.cost_per_sheet))
+    Group {
+        val rows = listOf(
+            R.string.cost_mono_one to com.printrev.core.ink.InkCost.sheetCost(prices, color = false, twoSided = false),
+            R.string.cost_color_one to com.printrev.core.ink.InkCost.sheetCost(prices, color = true, twoSided = false),
+            R.string.cost_mono_two to com.printrev.core.ink.InkCost.sheetCost(prices, color = false, twoSided = true),
+            R.string.cost_color_two to com.printrev.core.ink.InkCost.sheetCost(prices, color = true, twoSided = true),
+        )
+        rows.forEachIndexed { i, (label, v) ->
+            if (i > 0) HorizontalDivider(color = divider)
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(fmt(v), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+    Note(stringResource(R.string.cost_per_sheet_sub))
+}
+
 private fun priceText(v: Double): String = if (v <= 0.0) "" else if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
 /** Accepts Western and Arabic-Indic digits and either decimal mark. */

@@ -90,6 +90,7 @@ sealed class Page {
     object Color : Page()
     object History : Page()
     object Templates : Page()
+    object InkTanks : Page()
     data class Editor(val itemId: String) : Page()
 }
 
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleShare(intent)
         setContent {
             val s by vm.settings.collectAsStateWithLifecycle()
-            PrintRevTheme(s.theme) { App(vm, scanVm, leaves = s.theme.leaves) }
+            PrintRevTheme(s.theme) { App(vm, scanVm, leaves = s.theme.leaves, motif = motifFor(s.theme.palette, s.theme.motif)) }
         }
     }
 
@@ -143,7 +144,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: Boolean = true) {
+fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: Boolean = true, motif: Motif = Motif.FEATHER) {
     // Tabs sit side by side: swipe between them, or tap the bar.
     val pager = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
@@ -172,6 +173,11 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
     LaunchedEffect(duplex.active) { if (duplex.active && page == null) page = Page.Duplex }
 
     BackHandler(enabled = page != null) { page = null }
+
+    val appSettings by vm.settings.collectAsStateWithLifecycle()
+    if (appSettings.whatsNewSeen < com.printrev.app.BuildConfig.VERSION_CODE) WhatsNewDialog {
+        vm.updateAppSettings { it.copy(whatsNewSeen = com.printrev.app.BuildConfig.VERSION_CODE) }
+    }
 
     LaunchedEffect(action) {
         val a = action ?: return@LaunchedEffect
@@ -204,6 +210,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
             Page.Color -> ColorScreen(vm) { page = null }
             Page.History -> HistoryScreen(vm) { page = null }
             Page.Templates -> TemplatesScreen(vm) { page = null }
+            Page.InkTanks -> InkTanksScreen(vm) { page = null }
             is Page.Editor -> EditorScreen(vm, p.itemId) { page = null }
             null -> androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -211,7 +218,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                 // Phones get the bottom bar; tablets, foldables and landscape get a side rail,
                 // and every tab keeps a readable width instead of stretching edge to edge.
                 val wide = maxWidth >= 600.dp
-                if (leaves) LeafBackdrop(Modifier.fillMaxSize())
+                if (leaves) LeafBackdrop(Modifier.fillMaxSize(), motif)
                 val items = listOf(
                     NavSpec(Tab.QUEUE, Icons.Filled.Layers, Icons.Outlined.Layers, R.string.tab_queue, activeJobs, needsAttention),
                     NavSpec(Tab.SCAN, Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, R.string.tab_scan),
@@ -258,7 +265,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                                     Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { goTo(Tab.PRINTERS) },
                                         autoCamera = autoCamera, onAutoCameraDone = { autoCamera = false })
                                     Tab.PRINTERS -> PrintersScreen(vm, m)
-                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint)
+                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks })
                                     Tab.SETTINGS -> SettingsScreen(vm, m)
                                 }
                             }

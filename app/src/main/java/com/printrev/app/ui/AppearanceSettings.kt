@@ -140,6 +140,14 @@ fun AppearanceGroup(prefs: ThemePrefs, onChange: (ThemePrefs) -> Unit) {
         SwitchRow(stringResource(R.string.set_leaves), prefs.leaves, sub = stringResource(R.string.set_leaves_sub)) {
             onChange(prefs.copy(leaves = it))
         }
+        if (prefs.leaves) Choice(stringResource(R.string.set_motif), prefs.motif, com.printrev.core.model.BackdropMotif.entries, {
+            stringResource(when (it) {
+                com.printrev.core.model.BackdropMotif.AUTO -> R.string.motif_auto
+                com.printrev.core.model.BackdropMotif.FEATHERS -> R.string.motif_feathers
+                com.printrev.core.model.BackdropMotif.DANDELION -> R.string.motif_dandelion
+                com.printrev.core.model.BackdropMotif.LEAVES -> R.string.motif_leaves
+            })
+        }) { onChange(prefs.copy(motif = it)) }
         SwitchRow(stringResource(R.string.set_pure_black), prefs.pureBlack, sub = stringResource(R.string.set_pure_black_sub)) {
             onChange(prefs.copy(pureBlack = it))
         }

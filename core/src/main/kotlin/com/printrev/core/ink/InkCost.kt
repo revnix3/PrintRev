@@ -17,8 +17,12 @@ data class InkPrices(
     val colorBottlePrice: Double = 0.0,
     val blackYieldPages: Int = 6000,
     val colorYieldPages: Int = 7000,
+    /** Price of one ream (packet) of plain paper, and how many sheets it holds. */
+    val paperReamPrice: Double = 0.0,
+    val paperReamSheets: Int = 500,
 ) {
-    val isSet: Boolean get() = blackBottlePrice > 0 || colorBottlePrice > 0
+    val isSet: Boolean get() = blackBottlePrice > 0 || colorBottlePrice > 0 || paperReamPrice > 0
+    val paperPerSheet: Double get() = if (paperReamSheets > 0) paperReamPrice / paperReamSheets else 0.0
 }
 
 /** Average ink coverage of one side, 0..1 for each of cyan, magenta, yellow and black. */
@@ -54,6 +58,17 @@ object InkCost {
         }
         val n = argb.size.toDouble()
         return Coverage(c / n, m / n, y / n, k / n)
+    }
+
+    /**
+     * What one sheet of an ordinary page costs: the paper plus the ink of one or two sides at the
+     * coverage the bottle yields assume (5 % of each ink). Real pages vary; this is the price list figure.
+     */
+    fun sheetCost(prices: InkPrices, color: Boolean, twoSided: Boolean): Double {
+        val sides = if (twoSided) 2 else 1
+        val black = if (prices.blackYieldPages > 0) prices.blackBottlePrice / prices.blackYieldPages else 0.0
+        val cmy = if (color && prices.colorYieldPages > 0) 3 * prices.colorBottlePrice / prices.colorYieldPages else 0.0
+        return prices.paperPerSheet + sides * (black + cmy)
     }
 
     /**

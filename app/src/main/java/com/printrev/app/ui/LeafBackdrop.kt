@@ -66,6 +66,67 @@ private fun bladePath(): Path = Path().apply {
     close()
 }
 
+/**
+ * A crow feather built from barbs: one stroked path (so overlaps do not darken), a curved shaft,
+ * a narrow leading vane and a wide trailing one, with two splits where barbs part, as real flight
+ * feathers do. Tip at (0, -1), quill at (0, 1).
+ */
+private fun featherPath(): Path {
+    val p = Path()
+    fun shaft(t: Float): Offset { val y = -1f + 2f * t; return Offset(0.06f * (1 - (2 * t - 1) * (2 * t - 1)), y) }
+    // Shaft
+    for (i in 0..40) { val o = shaft(i / 40f); if (i == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y) }
+    val gapsLeft = setOf(23, 24, 38); val gapsRight = setOf(16, 17, 31, 32)
+    for (i in 2..54) {
+        val t = i / 62f                      // vane covers the tip side of the shaft
+        val base = shaft(t)
+        val profile = sin((t / 0.87f).coerceAtMost(1f) * PI.toFloat()).pow(0.7f)
+        val rightLen = 0.30f * profile; val leftLen = 0.14f * profile
+        // Barbs sweep toward the tip.
+        if (i !in gapsRight) { p.moveTo(base.x, base.y); p.lineTo(base.x + rightLen, base.y - rightLen * 0.75f) }
+        if (i !in gapsLeft) { p.moveTo(base.x, base.y); p.lineTo(base.x - leftLen, base.y - leftLen * 0.9f) }
+    }
+    return p
+}
+
+/** A dandelion clock: seeds on thin stalks with a parachute of hairs, around a small head. */
+private fun dandelionPath(): Path {
+    val p = Path()
+    val n = 34
+    for (i in 0 until n) {
+        val a = (2 * PI * i / n).toFloat() + (if (i % 2 == 0) 0.04f else -0.03f)
+        val r0 = 0.1f; val r1 = if (i % 3 == 0) 0.78f else 0.86f
+        val ex = r1 * cos(a); val ey = r1 * sin(a)
+        p.moveTo(r0 * cos(a), r0 * sin(a)); p.lineTo(ex, ey)
+        for (k in -3..3) {
+            val b = a + k * 0.22f
+            p.moveTo(ex, ey); p.lineTo(ex + 0.13f * cos(b), ey + 0.13f * sin(b))
+        }
+    }
+    return p
+}
+
+/** A single seed drifting away from the clock. */
+private fun seedPath(): Path = Path().apply {
+    moveTo(0f, 0.6f); lineTo(0f, -0.35f)
+    for (k in -4..4) { val b = (-PI / 2).toFloat() + k * 0.24f; moveTo(0f, -0.35f); lineTo(0.42f * cos(b), -0.35f + 0.42f * sin(b)) }
+    moveTo(-0.04f, 0.6f); lineTo(0.04f, 0.6f)
+}
+
+enum class Motif { FEATHER, DANDELION, LEAVES }
+
+/** Feathers for the ink palettes (the crow of the logo), seeds for moss, autumn leaves for sepia. */
+fun motifFor(p: com.printrev.core.model.ThemePalette, choice: com.printrev.core.model.BackdropMotif): Motif = when (choice) {
+    com.printrev.core.model.BackdropMotif.FEATHERS -> Motif.FEATHER
+    com.printrev.core.model.BackdropMotif.DANDELION -> Motif.DANDELION
+    com.printrev.core.model.BackdropMotif.LEAVES -> Motif.LEAVES
+    com.printrev.core.model.BackdropMotif.AUTO -> when (p) {
+        com.printrev.core.model.ThemePalette.MOSS -> Motif.DANDELION
+        com.printrev.core.model.ThemePalette.SEPIA -> Motif.LEAVES
+        else -> Motif.FEATHER
+    }
+}
+
 /** Where each leaf sits: fractions of the screen, size as a fraction of the width, angle, kind and shade. */
 private class LeafSpot(val x: Float, val y: Float, val size: Float, val angle: Float, val maple: Boolean, val shade: Float)
 
@@ -79,12 +140,15 @@ private val Spots = listOf(
 )
 
 @Composable
-fun LeafBackdrop(modifier: Modifier = Modifier) {
+fun LeafBackdrop(modifier: Modifier = Modifier, motif: Motif = Motif.LEAVES) {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.3f
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val maple = remember { maplePath() }
     val blade = remember { bladePath() }
+    val feather = remember { featherPath() }
+    val dandelion = remember { dandelionPath() }
+    val seed = remember { seedPath() }
     // Light pages need a touch more opacity than dark ones to read as the same faint watermark.
     val alpha = if (dark) 0.08f else 0.09f
     val accent = scheme.primary
@@ -98,7 +162,22 @@ fun LeafBackdrop(modifier: Modifier = Modifier) {
             val y = s.y * size.height
             val px = s.size * size.width / 2f
             val ang = if (rtl) -s.angle else s.angle
-            drawLeaf(if (s.maple) maple else blade, s.maple, Offset(x, y), px, ang, fill, vein)
+            when (motif) {
+                Motif.LEAVES -> drawLeaf(if (s.maple) maple else blade, s.maple, Offset(x, y), px, ang, fill, vein)
+                Motif.FEATHER -> drawStrokes(feather, Offset(x, y), px * (if (s.maple) 1.15f else 0.8f), ang + (if (s.maple) 20f else -10f), fill.copy(alpha = alpha * 1.25f), 0.012f)
+                Motif.DANDELION -> if (s.maple) drawStrokes(dandelion, Offset(x, y), px * 0.85f, ang, fill.copy(alpha = alpha * 1.3f), 0.01f)
+                    else drawStrokes(seed, Offset(x, y), px * 0.45f, ang - 30f, fill.copy(alpha = alpha * 1.3f), 0.022f)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawStrokes(shape: Path, at: Offset, half: Float, angle: Float, color: Color, width: Float) {
+    translate(at.x, at.y) {
+        rotate(angle, pivot = Offset.Zero) {
+            scale(half, half, pivot = Offset.Zero) {
+                drawPath(shape, color, style = Stroke(width = width, cap = StrokeCap.Round))
+            }
         }
     }
 }

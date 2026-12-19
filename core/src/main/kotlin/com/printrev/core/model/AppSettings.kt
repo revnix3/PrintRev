@@ -10,6 +10,8 @@ enum class DigitStyle { WESTERN, ARABIC_INDIC }
 
 @Serializable
 data class AppSettings(
+    /** The version code whose "What's new" the user has already seen; it shows once per update. */
+    val whatsNewSeen: Int = 0,
     val printers: List<SavedPrinter> = emptyList(),
     val defaultPrinterId: String? = null,
     val paperPaths: List<PaperPathProfile> = emptyList(),
@@ -88,6 +90,10 @@ enum class CornerStyle { ROUND, SOFT, SHARP }
 @Serializable
 enum class AppFont { PLEX, NASKH, TAJAWAL, LEMONADA, MARHEY }
 
+/** What drifts behind the screens. AUTO picks the one that suits the palette. */
+@Serializable
+enum class BackdropMotif { AUTO, FEATHERS, DANDELION, LEAVES }
+
 @Serializable
 data class ThemePrefs(
     val mode: ThemeMode = ThemeMode.SYSTEM,
@@ -100,4 +106,5 @@ data class ThemePrefs(
     val font: AppFont = AppFont.PLEX,
     /** Faint leaves behind the screens, tinted with the palette. */
     val leaves: Boolean = true,
+    val motif: BackdropMotif = BackdropMotif.AUTO,
 )

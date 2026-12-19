@@ -49,7 +49,28 @@ data class HistoryEntry(
     val settings: PrintSettings,
     val finishedAt: Long,
     val ok: Boolean,
+    /** Ink the job used, in pages of the bottle-yield standard (5 % cover) per ink; null for older entries. */
+    val ink: InkUse? = null,
 )
+
+/** Ink used by a job per tank, counted in "standard pages" (one = one side with 5 % of that ink). */
+@Serializable
+data class InkUse(val k: Double = 0.0, val c: Double = 0.0, val m: Double = 0.0, val y: Double = 0.0) {
+    operator fun plus(o: InkUse) = InkUse(k + o.k, c + o.c, m + o.m, y + o.y)
+    fun of(tank: Tank): Double = when (tank) { Tank.K -> k; Tank.C -> c; Tank.M -> m; Tank.Y -> y }
+}
+
+/** The four tanks of a CMYK tank printer. */
+@Serializable
+enum class Tank { K, C, M, Y }
+
+/** How a tank level became known. */
+@Serializable
+enum class TankSource { REFILL, PHOTO, MANUAL }
+
+/** A known level of one tank at one moment; the estimate counts printing from there. */
+@Serializable
+data class TankReading(val tank: Tank, val level: Float, val at: Long, val source: TankSource)
 
 /** Splits [sheetsNeeded] into refills for a tray holding [capacity] sheets. */
 object TrayPlanner {

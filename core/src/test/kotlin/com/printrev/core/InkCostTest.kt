@@ -41,4 +41,12 @@ class InkCostTest {
     }
 
     @Test fun unsetPricesAreNotSet() = assertTrue(!InkPrices().isSet)
+
+    @Test fun sheetCostAddsPaperAndInkPerSide() {
+        val p = com.printrev.core.ink.InkPrices(blackBottlePrice = 6000.0, colorBottlePrice = 7000.0, blackYieldPages = 6000, colorYieldPages = 7000,
+            paperReamPrice = 5000.0, paperReamSheets = 500)
+        assertEquals(11.0, com.printrev.core.ink.InkCost.sheetCost(p, color = false, twoSided = false), 1e-9)   // 10 paper + 1 black
+        assertEquals(14.0, com.printrev.core.ink.InkCost.sheetCost(p, color = true, twoSided = false), 1e-9)    // + 3 colour
+        assertEquals(18.0, com.printrev.core.ink.InkCost.sheetCost(p, color = true, twoSided = true), 1e-9)     // 10 + 2 × 4
+    }
 }

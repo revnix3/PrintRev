@@ -112,9 +112,10 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                         setStatus(item.id) { it.copy(sidesDone = done) }
                         if (done < order.size && pauseMs == 0L) notifyAction(applicationContext.getString(R.string.notif_refill, done, order.size))
                     }
+                    val ink = measureInk(job, done / group.size.coerceAtLeast(1))
                     group.forEach { g ->
                         setStatus(g.id) { it.copy(status = JobStatus.DONE, sidesDone = done, error = null) }
-                        c.history.add(HistoryEntry(g.id + "_" + System.currentTimeMillis(), g.displayName, g.uri, printer.name, done, done, settings, System.currentTimeMillis(), true))
+                        c.history.add(HistoryEntry(g.id + "_" + System.currentTimeMillis(), g.displayName, g.uri, printer.name, done, done, settings, System.currentTimeMillis(), true, ink))
                     }
                 }
             } catch (e: CancellationException) {
@@ -161,9 +162,10 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                     val last = session.chunkIndex >= plan.chunks.size - 1
                     c.duplex.update { it.copy(phase = DuplexSession.PHASE_CHUNK_DONE) }
                     if (last && !session.calibration) {
+                        val ink = measureInk(job, plan.sheetCount * 2 / s.items.size.coerceAtLeast(1))
                         s.items.forEach { item ->
                             setStatus(item.id) { it.copy(status = JobStatus.DONE, error = null) }
-                            c.history.add(HistoryEntry(item.id + "_" + System.currentTimeMillis(), item.displayName, item.uri, printer.name, plan.sheetCount, plan.sheetCount * 2, s.settings, System.currentTimeMillis(), true))
+                            c.history.add(HistoryEntry(item.id + "_" + System.currentTimeMillis(), item.displayName, item.uri, printer.name, plan.sheetCount, plan.sheetCount * 2, s.settings, System.currentTimeMillis(), true, ink))
                         }
                     }
                     notifyAction(applicationContext.getString(if (last) R.string.notif_duplex_done else R.string.notif_next_chunk))
@@ -221,6 +223,30 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             .setContentIntent(openAppIntent())
             .build()
         try { NotificationManagerCompat.from(applicationContext).notify(ACTION_ID, n) } catch (_: SecurityException) {}
+    }
+
+    /**
+     * How much of each ink [sides] sides of this job used, from up to three of its pages drawn small.
+     * Feeds the tank estimate, so a page of photos counts for more than a page of text.
+     */
+    private fun measureInk(job: com.printrev.app.print.PreparedJob, sides: Int): com.printrev.core.model.InkUse? = try {
+        val all = job.sidesByFile.flatten()
+        val picks = listOf(0, all.size / 2, all.size - 1).filter { it in all.indices }.distinct()
+        var c0 = 0.0; var m0 = 0.0; var y0 = 0.0; var k0 = 0.0
+        for (i in picks) {
+            val raster = com.printrev.app.render.SideRaster(all[i], job.fmt, { job.docs[it] }, false, job.settings.mirror, job.lut, job.settings.watermarkText, maxSourcePx = 400)
+            val bmp = raster.toBitmap(minOf(1f, 160f / maxOf(job.fmt.widthPx, job.fmt.heightPx)))
+            raster.close()
+            val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+            bmp.recycle()
+            val cov = com.printrev.core.ink.InkCost.coverage(px)
+            c0 += cov.c; m0 += cov.m; y0 += cov.y; k0 += cov.k
+        }
+        val n = picks.size.coerceAtLeast(1)
+        com.printrev.core.ink.InkEstimator.use(com.printrev.core.ink.Coverage(c0 / n, m0 / n, y0 / n, k0 / n), sides,
+            job.settings.colorMode == com.printrev.core.model.ColorMode.MONOCHROME)
+    } catch (e: Throwable) {
+        null
     }
 
     companion object {

@@ -122,8 +122,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
     /** The user just filled the tanks: the ink estimate starts again from full. */
     fun markInkRefilled(printerId: String) {
-        c.settings.update { st -> st.copy(printers = st.printers.map { if (it.id == printerId) it.copy(inkRefilledAt = System.currentTimeMillis()) else it }) }
+        setTankLevels(printerId, com.printrev.core.model.Tank.entries.associateWith { 1f }, com.printrev.core.model.TankSource.REFILL)
         say("ink_refilled_saved")
+    }
+
+    /** Records known levels (0..1) for some tanks of a printer; the estimate counts printing from now. */
+    fun setTankLevels(printerId: String, levels: Map<com.printrev.core.model.Tank, Float>, source: com.printrev.core.model.TankSource) {
+        val now = System.currentTimeMillis()
+        val add = levels.map { (t, v) -> com.printrev.core.model.TankReading(t, v.coerceIn(0f, 1f), now, source) }
+        c.settings.update { st -> st.copy(printers = st.printers.map { p ->
+            if (p.id != printerId) p
+            // Keep only the newest reading per tank: older ones no longer matter to the estimate.
+            else p.copy(tankReadings = (p.tankReadings.filter { r -> r.tank !in levels.keys } + add))
+        }) }
     }
 
     fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
