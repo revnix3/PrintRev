@@ -98,6 +98,30 @@ object TextKit {
         return parts
     }
 
+    /** Spreads a paragraph's translation over its lines, in proportion to how wide each line is. */
+    fun share(text: String, lines: List<TextLine>): Map<TextLine, String> {
+        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return emptyMap()
+        if (lines.size == 1 || words.size <= 1) return mapOf(lines.first() to text.trim())
+        val widths = lines.map { (it.right - it.left).coerceAtLeast(1f) }
+        val total = widths.sum()
+        val totalChars = words.sumOf { it.length + 1 }
+        val out = LinkedHashMap<TextLine, String>()
+        var w = 0; var used = 0; var acc = 0f
+        for ((i, l) in lines.withIndex()) {
+            acc += widths[i] / total
+            val target = acc * totalChars
+            val last = i == lines.lastIndex
+            val sb = StringBuilder()
+            while (w < words.size && (last || used + words[w].length / 2f < target)) {
+                if (sb.isNotEmpty()) sb.append(' ')
+                sb.append(words[w]); used += words[w].length + 1; w++
+            }
+            if (sb.isNotEmpty()) out[l] = sb.toString()
+        }
+        return out
+    }
+
     /**
      * Groups lines into paragraphs: a paragraph breaks at a bigger gap, a short last line, an indent,
      * or a line that is an equation. Hyphenated line ends are joined back ("prin-" + "ter" = "printer").

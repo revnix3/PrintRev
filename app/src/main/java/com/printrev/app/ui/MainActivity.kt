@@ -92,7 +92,9 @@ sealed class Page {
     object Templates : Page()
     object InkTanks : Page()
     object Files : Page()
-    object Translate : Page()
+    data class Translate(val uri: String? = null) : Page()
+    data class Reader(val uri: String? = null, val back: Page? = null) : Page()
+    data class EditDone(val itemId: String) : Page()
     data class Editor(val itemId: String) : Page()
 }
 
@@ -214,8 +216,12 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
             Page.Templates -> TemplatesScreen(vm) { page = null }
             Page.InkTanks -> InkTanksScreen(vm) { page = null }
             Page.Files -> FilesScreen(vm, onClose = { page = null }, openEditor = { id -> page = Page.Editor(id) })
-            Page.Translate -> TranslateScreen(vm) { page = null }
-            is Page.Editor -> EditorScreen(vm, p.itemId) { page = null }
+            is Page.Translate -> TranslateScreen(vm, p.uri?.let(android.net.Uri::parse), onClose = { page = null },
+                openReader = { u -> page = Page.Reader(u.toString(), back = p) })
+            is Page.Reader -> com.printrev.app.reader.ReaderScreen(vm, p.uri, onClose = { page = p.back },
+                openTranslate = { u -> page = Page.Translate(u.toString()) })
+            is Page.Editor -> EditorScreen(vm, p.itemId) { page = if (vm.isLoose(p.itemId)) Page.EditDone(p.itemId) else null }
+            is Page.EditDone -> EditDoneScreen(vm, p.itemId, onClose = { vm.dropLoose(p.itemId); page = null }, editAgain = { page = Page.Editor(p.itemId) })
             null -> androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             ) {
@@ -269,7 +275,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                                     Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { goTo(Tab.PRINTERS) },
                                         autoCamera = autoCamera, onAutoCameraDone = { autoCamera = false })
                                     Tab.PRINTERS -> PrintersScreen(vm, m)
-                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks }, openFiles = { page = Page.Files }, openTranslate = { page = Page.Translate })
+                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks }, openFiles = { page = Page.Files }, openTranslate = { page = Page.Translate() }, openReader = { page = Page.Reader() })
                                     Tab.SETTINGS -> SettingsScreen(vm, m)
                                 }
                             }

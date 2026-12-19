@@ -27,6 +27,7 @@ sealed interface TrStage {
     data object Idle : TrStage
     data class Reading(val page: Int, val pages: Int) : TrStage
     data class Translating(val done: Int, val total: Int) : TrStage
+    data object Writing : TrStage
     data object Done : TrStage
 }
 
@@ -47,6 +48,9 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     var blocks by mutableStateOf<List<Block>>(emptyList()); private set
     var results by mutableStateOf<List<String?>>(emptyList()); private set
     var message by mutableStateOf<String?>(null)
+    /** The translated file, written once the translation is done; opened in the reader. */
+    var output by mutableStateOf<Uri?>(null); private set
+    private var doc: DocText.Result? = null
     /** Pack id to download progress (0..1, or -1 while unknown). */
     val downloads = mutableStateMapOf<String, Float>()
     var installedTick by mutableStateOf(0); private set
@@ -62,7 +66,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSource() { sourceUri = null; sourceName = ""; pasted = ""; reset() }
 
-    private fun reset() { cancel(); blocks = emptyList(); results = emptyList(); detected = null; stage = TrStage.Idle }
+    private fun reset() { cancel(); blocks = emptyList(); results = emptyList(); detected = null; stage = TrStage.Idle; output = null; doc = null }
 
     fun remember() { prefs.edit().putString("to", to).putString("mode", mode.name).putString("mark", mark.name).apply() }
 
@@ -90,6 +94,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                     val r = DocText(ctx, store).read(uri, from, { p, n -> viewModelScope.launch(Dispatchers.Main) { stage = TrStage.Reading(p, n) } }) { stop }
                     if (r.missingOcr) { withContext(Dispatchers.Main) { message = "tr_need_reader"; stage = TrStage.Idle }; return@launch }
                     lines = r.lines
+                    doc = r
                     withContext(Dispatchers.Main) { detected = r.lang }
                 } else {
                     lines = pasted.lines().mapIndexed { i, t -> TextLine(t, 0, 0f, i * 12f, 100f, i * 12f + 10f) }
@@ -109,7 +114,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                     val snapshot = out.toList()
                     withContext(Dispatchers.Main) { results = snapshot; stage = TrStage.Translating(i + 1, found.size) }
                 }
-                withContext(Dispatchers.Main) { stage = if (stop) TrStage.Idle else TrStage.Done }
+                if (stop) { withContext(Dispatchers.Main) { stage = TrStage.Idle }; return@launch }
+                withContext(Dispatchers.Main) { stage = TrStage.Writing }
+                val file = writeTemp()
+                withContext(Dispatchers.Main) { output = file; stage = TrStage.Done }
             } catch (e: OutOfMemoryError) {
                 withContext(Dispatchers.Main) { message = "err_pdf_too_big"; stage = TrStage.Idle }
             } catch (e: Exception) {
@@ -127,10 +135,27 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cancel() { stop = true; job?.cancel(); job = null; if (stage !is TrStage.Done) stage = if (blocks.isEmpty()) TrStage.Idle else stage }
+    fun cancel() { stop = true; job?.cancel(); job = null; if (stage !is TrStage.Done) stage = TrStage.Idle }
 
-    fun writePdf(out: OutputStream) =
-        TranslatedPdf.write(blocks, results, mode, mark, sourceLang ?: "en", to, out)
+    /** A file keeps its own pages with the translation written on them; typed text gets clean new pages. */
+    fun writePdf(out: OutputStream) {
+        val d = doc; val uri = sourceUri
+        if (d != null && uri != null) OverlayPdf.write(getApplication(), uri, d.isPdf, d.pageSizes, blocks, results, mode, mark, to, out)
+        else TranslatedPdf.write(blocks, results, TrMode.UNDER, mark, sourceLang ?: "en", to, out)
+    }
+
+    fun originalText(): String = blocks.joinToString("\n\n") { it.text }
+    fun translatedText(): String = blocks.mapIndexed { i, b -> results.getOrNull(i) ?: b.text }.joinToString("\n\n")
+
+    /** After a change of layout or colour, writes the file again (the translation itself is kept). */
+    fun rewrite() {
+        if (stage != TrStage.Done) return
+        viewModelScope.launch(Dispatchers.Default) {
+            withContext(Dispatchers.Main) { stage = TrStage.Writing }
+            val file = runCatching { writeTemp() }.getOrNull()
+            withContext(Dispatchers.Main) { output = file; stage = TrStage.Done }
+        }
+    }
 
     fun outputName(): String {
         val base = sourceName.substringBeforeLast('.').ifBlank { "PrintRev" }

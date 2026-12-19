@@ -58,6 +58,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
@@ -270,7 +271,7 @@ private enum class ToolGroup { DUPLEX, COLOR, PAGES }
 private class ToolAction(val icon: ImageVector, val title: Int, val sub: Int, val highlight: Boolean = false, val run: () -> Unit)
 
 @Composable
-fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}, openFiles: () -> Unit = {}, openTranslate: () -> Unit = {}) {
+fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}, openFiles: () -> Unit = {}, openTranslate: () -> Unit = {}, openReader: () -> Unit = {}) {
     // Square groups; tapping one folds out its own tools right below it. One group is open at a time.
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ToolGroup?>(if (highlightNozzle) ToolGroup.COLOR else null) }
     val actions = mapOf(
@@ -316,9 +317,10 @@ fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, op
             }
             Folded(ToolGroup.PAGES)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GroupTile(null, Icons.AutoMirrored.Outlined.MenuBook, R.string.rd_title, R.string.rd_tile_sub, scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f), openReader)
                 GroupTile(null, Icons.Outlined.Translate, R.string.tr_title, R.string.tr_tile_sub, scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f), openTranslate)
-                GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.weight(1f), openHistory)
             }
+            GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.fillMaxWidth(), openHistory)
             Note(stringResource(R.string.tool_test_note))
         }
     }

@@ -575,7 +575,8 @@
     <string name="whats_new_title">ما الجديد</string>
     <string name="whats_new_ok">فهمت</string>
     <string-array name="whats_new_items">
-        <item>ترجمة بلا إنترنت: ملفات PDF والصفحات الممسوحة والصور أو نص تكتبه، عربي ⇄ إنجليزي ولغات أخرى من متجر اللغات. الترجمة تحل محل النص أو تأتي تحت كل فقرة بتظليل أصفر أو أحمر أو أزرق، والمعادلات تبقى كما هي.</item>
+        <item>ترجمة بلا إنترنت: ملفات PDF والصفحات الممسوحة والصور أو نص تكتبه، عربي ⇄ إنجليزي ولغات أخرى من متجر اللغات. الملف يحتفظ بشكله: الترجمة بخط صغير تحت كل سطر أو مكان النص. انسخ الأصل أو الترجمة، ولا يدخل شيء طابور الطباعة إلا بطلبك.</item>
+        <item>قارئ PDF مدمج: يفتح كل ملف حيث توقفت، وينتقل بين أقسامه ويحفظ أي قسم كملف مستقل، مع تكبير بإصبعين ومظهر بني دافئ أو ليلي بسطوع خاص.</item>
         <item>أدوات الملفات: افتح المحرر مباشرة من الأدوات، وادمج ملفات PDF والصور في ملف واحد، وقسّم ملف PDF، ورتّب صفحاته أو دوّرها أو احذفها.</item>
         <item>المحرر: كبّر النص ودوّره بإصبعين، خمسة خطوط إضافية، فرش قلم رصاص وخط عربي ورذاذ، خطوط أنعم، وممحاة تزيل الأشياء الصغيرة من الصورة.</item>
         <item>الثيم الأسود والرمادي: أسماء الطابعات والأزرار واضحة من جديد، وريش الغراب يظهر في الخلفية.</item>
@@ -755,4 +756,38 @@
     <string name="tr_pack_no_file">هذه الحزمة غير موجودة على GitHub بعد</string>
     <string name="tr_pack_network">تعذر التنزيل. تحقق من الإنترنت</string>
     <string name="tr_pack_broken">التنزيل تالف. حاول مرة أخرى</string>
+    <string name="rd_title">القارئ</string>
+    <string name="rd_tile_sub">يتذكر صفحتك، أقسام، وضع ليلي</string>
+    <string name="rd_open">افتح ملف PDF</string>
+    <string name="rd_recent">قرأتها مؤخراً</string>
+    <string name="rd_stopped_at">الصفحة %1$d من %2$d</string>
+    <string name="rd_intro">قارئ خفيف لملفات PDF: يفتح كل ملف حيث توقفت، وينتقل بين أقسامه، وفيه مظهر بني دافئ ووضع ليلي بسطوع خاص به.</string>
+    <string name="rd_page_n">صفحة %1$d</string>
+    <string name="rd_sections">الأقسام</string>
+    <string name="rd_look">مظهر القراءة</string>
+    <string name="rd_mode_paper">ورق</string>
+    <string name="rd_mode_sepia">بني دافئ</string>
+    <string name="rd_mode_night">ليلي</string>
+    <string name="rd_own_brightness">سطوع خاص أثناء القراءة</string>
+    <string name="rd_look_note">إصبعان للتكبير، نقرتان للتكبير أو التصغير، ونقرة واحدة تخفي الأشرطة.</string>
+    <string name="rd_print">أضف إلى طابور الطباعة</string>
+    <string name="rd_no_sections">هذا الملف بلا فهرس، فقسّمته إلى أجزاء متساوية.</string>
+    <string name="rd_pages_range">الصفحات %1$d–%2$d</string>
+    <string name="rd_save_section">احفظ هذه الصفحات كملف PDF</string>
+    <string name="rd_goto">انتقل إلى صفحة</string>
+    <string name="rd_go">انتقال</string>
+    <string name="tr_open">فتح</string>
+    <string name="tr_copy_orig">نسخ الأصل</string>
+    <string name="tr_copy_tr">نسخ الترجمة</string>
+    <string name="tr_copied">نُسخ</string>
+    <string name="tr_print">طباعة</string>
+    <string name="tr_making">جارٍ كتابة الملف المترجم…</string>
+    <string name="tr_mode_under_small">صغيرة تحت كل سطر</string>
+    <string name="tr_mode_inplace">مكان النص</string>
+    <string name="ed_done_title">تم التعديل</string>
+    <string name="ed_save_copy">احفظ نسخة</string>
+    <string name="ed_add_queue">أضف إلى طابور الطباعة</string>
+    <string name="ed_edit_again">عدّل مرة أخرى</string>
+    <string name="ed_done">تم</string>
+    <string name="ed_done_note">الصورة المعدلة لا تدخل طابور الطباعة إلا إذا أضفتها أنت.</string>
 </resources>

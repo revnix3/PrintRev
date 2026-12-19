@@ -1,4 +1,5 @@
-• Offline translation of PDFs, scans, photos and text, in place or under each paragraph
+• Offline translation that keeps the file's look: small type under each line, or in place
+• Built-in PDF reader: remembers your page, sections, night look, brightness
 • Language store: Arabic, English and ten more languages
 • File tools: merge, split, reorder and turn PDF pages; editor from Tools
 • Editor: pinch-resize and turn text, more fonts and brushes, object eraser

@@ -14,6 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   letters, digits included). OPUS-MT models translate whole sentences on the phone through ONNX
   Runtime; other pairs go through English. The result prints in place of the original or under each
   paragraph on a yellow, red or blue highlight. Equations, formulas and number lines are kept.
+- The translated file keeps the original's look: pages are cut between lines and the translation is
+  written under each line in small type on a highlight (the page shrinks slightly to stay one sheet),
+  or written in place of each line on the paper's own colour. Copy the original or the translation.
+- Built-in PDF reader (Tools > Reader): reopens each file at the page where you stopped, recent files,
+  sections from the file's bookmarks (or equal parts) with "save these pages as a PDF", go to page,
+  page slider, pinch and double-tap zoom, paper, sepia and night looks, its own brightness.
 - Language store: Arabic and English basics and ten more languages, downloaded from the project's
   own GitHub release (built by the "Language packs" workflow), and removable again.
 - File tools: open the editor from Tools, merge PDFs and photos, split a PDF by ranges or into single
@@ -22,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and spray brushes, smoother strokes, and an object eraser that fills from the surroundings.
 
 ### Changed
+- Nothing is added to the print queue by itself: a file opened from Tools > Files > Edit stays aside
+  and offers "Save a copy" or "Add to the print queue"; merged files and translations likewise.
 - One APK per processor type (arm64-v8a, armeabi-v7a, x86_64) next to the universal one: the
   translator's native library is large.
 

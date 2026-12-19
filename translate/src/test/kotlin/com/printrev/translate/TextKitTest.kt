@@ -54,6 +54,14 @@ class TextKitTest {
         assertTrue(lines[1].top in 35..40 && lines[1].bottom in 52..57)
     }
 
+    @Test fun sharesTranslationOverLines() {
+        val l = listOf(TextLine("a", 0, 0f, 0f, 100f, 10f), TextLine("b", 0, 0f, 12f, 100f, 22f), TextLine("c", 0, 0f, 24f, 50f, 34f))
+        val m = TextKit.share("one two three four five six seven eight nine ten", l)
+        assertEquals(3, m.size)
+        assertEquals("one two three four five six seven eight nine ten", m.values.joinToString(" "))
+        assertTrue(m.getValue(l[2]).split(" ").size <= 3)
+    }
+
     @Test fun routes() {
         assertEquals(listOf("ar-en"), Catalog.route("ar", "en")!!.map { it.id })
         assertEquals(listOf("fr-en", "en-ar"), Catalog.route("fr", "ar")!!.map { it.id })

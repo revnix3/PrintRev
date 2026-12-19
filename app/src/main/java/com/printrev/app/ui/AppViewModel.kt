@@ -191,6 +191,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- queue ----------------
 
     /** Adds one picked file to the queue and hands back its id once it is there (for "Edit a file" in Tools). */
+    // Files opened for editing from Tools stay out of the print queue until the user adds them.
+    private val _loose = kotlinx.coroutines.flow.MutableStateFlow<List<QueueItem>>(emptyList())
+    val loose: StateFlow<List<QueueItem>> = _loose
+    fun isLoose(id: String) = _loose.value.any { it.id == id }
+    fun dropLoose(id: String) { _loose.value.firstOrNull { it.id == id }?.let { LocalCopies.delete(it.uri) }; _loose.value = _loose.value.filterNot { it.id == id } }
+    fun queueLoose(id: String) {
+        val item = _loose.value.firstOrNull { it.id == id } ?: return
+        _loose.value = _loose.value.filterNot { it.id == id }
+        c.queue.update { it.copy(items = it.items + item.copy(addedAt = System.currentTimeMillis())) }
+        say("tr_queued")
+    }
+
     fun addForEdit(uri: Uri, open: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
@@ -200,7 +212,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val stored = LocalCopies.copy(app, uri, name)
                 val pages = Documents.open(app, stored, kind, mime).use { it.pageCount }
                 val item = QueueItem(UUID.randomUUID().toString(), stored.toString(), name, mime ?: "", kind, pages, addedAt = System.currentTimeMillis())
-                c.queue.update { it.copy(items = it.items + item) }
+                _loose.value = _loose.value + item
                 withContext(Dispatchers.Main) { open(item.id) }
             } catch (e: DocumentException) {
                 withContext(Dispatchers.Main) { say("err_" + e.key, name) }
@@ -376,7 +388,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 94, it) }
                 out.recycle()
                 val uri = Uri.fromFile(f).toString()
-                if (item.kind == SourceKind.IMAGE) {
+                if (isLoose(item.id)) {
+                    // Opened from Tools: the edit replaces the loose copy and waits for the user's choice.
+                    val old = item.uri
+                    val name = item.displayName.substringBeforeLast('.') + (if (item.kind == SourceKind.IMAGE) "" else " (${page + 1})") + ".jpg"
+                    _loose.value = _loose.value.map { if (it.id == item.id) it.copy(uri = uri, mimeType = "image/jpeg", kind = SourceKind.IMAGE, pageCount = 1, displayName = name) else it }
+                    LocalCopies.delete(old)
+                    withContext(Dispatchers.Main) { say("edit_saved") }
+                } else if (item.kind == SourceKind.IMAGE) {
                     val old = item.uri
                     update(item.id) { it.copy(uri = uri, mimeType = "image/jpeg") }
                     LocalCopies.delete(old)

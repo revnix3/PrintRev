@@ -50,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -137,7 +138,7 @@ private fun MergePage(vm: AppViewModel, title: String, back: () -> Unit) {
     val ctx = LocalContext.current
     val files = remember { mutableStateListOf<Uri>() }
     var busy by remember { mutableStateOf(false) }
-    var toQueue by remember { mutableStateOf(true) }
+    var toQueue by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files.addAll(it) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { out ->
         if (out == null) return@rememberLauncherForActivityResult
@@ -227,7 +228,7 @@ private fun OrganizePage(vm: AppViewModel, title: String, back: () -> Unit) {
     var source by remember { mutableStateOf<Uri?>(null) }
     val ops = remember { mutableStateListOf<PageOp>() }
     var busy by remember { mutableStateOf(false) }
-    var toQueue by remember { mutableStateOf(true) }
+    var toQueue by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(-1) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) {
@@ -292,5 +293,43 @@ private fun OrganizePage(vm: AppViewModel, title: String, back: () -> Unit) {
                 Switch(toQueue, { toQueue = it })
             }
         }
+    }
+}
+
+
+/**
+ * After editing a file opened from Tools: the result is kept aside, out of the print queue,
+ * until the user saves it, prints it or edits it again.
+ */
+@Composable
+fun EditDoneScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit, editAgain: () -> Unit) {
+    val ctx = LocalContext.current
+    val loose by vm.loose.collectAsStateWithLifecycle()
+    val item = loose.firstOrNull { it.id == itemId }
+    if (item == null) { androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }; return }
+    BackHandler { onClose() }
+    val preview by produceState<Bitmap?>(null, item.uri) { value = vm.loadForEdit(item, 0, 1400) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { out ->
+        if (out != null) vm.runFileTool({
+            ctx.contentResolver.openInputStream(Uri.parse(item.uri))?.use { input -> ctx.contentResolver.openOutputStream(out)?.use { input.copyTo(it) } }
+            "files_organized"
+        })
+    }
+    SubPage(stringResource(R.string.ed_done_title), onClose, bottomBar = {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { save.launch(item.displayName) }, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.ed_save_copy)) }
+                Button(onClick = { vm.queueLoose(itemId); onClose() }, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.ed_add_queue)) }
+            }
+        }
+    }) {
+        preview?.let { Image(it.asImageBitmap(), item.displayName, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)) }
+            ?: Box(Modifier.fillMaxWidth().aspectRatio(0.71f).background(MaterialTheme.colorScheme.surfaceContainerLow))
+        Text(item.displayName, style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = editAgain, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ed_edit_again)) }
+            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ed_done)) }
+        }
+        Note(stringResource(R.string.ed_done_note))
     }
 }

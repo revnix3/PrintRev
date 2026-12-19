@@ -577,7 +577,8 @@
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_ok">Got it</string>
     <string-array name="whats_new_items">
-        <item>Translate offline: PDFs, scans, photos or typed text, Arabic ⇄ English and more languages from the language store. The translation goes in place of the text or under each paragraph on a yellow, red or blue highlight, and equations stay as they are.</item>
+        <item>Translate offline: PDFs, scans, photos or typed text, Arabic ⇄ English and more from the language store. The file keeps its own look: the translation goes in small type under each line, or in place of the text. Copy the original or the translation, and nothing goes to the print queue unless you ask.</item>
+        <item>A built-in PDF reader: it opens each file where you stopped, jumps by its sections and saves any section as its own PDF, with pinch zoom and a sepia or night look with its own brightness.</item>
         <item>File tools: open the editor straight from Tools, merge PDFs and photos into one file, split a PDF, and reorder, turn or drop its pages.</item>
         <item>Editor: pinch to resize and turn text, five more fonts, pencil, calligraphy and spray brushes, smoother lines, and an eraser that removes small things from a photo.</item>
         <item>Dark and grey themes: printer names and buttons are easy to read again, and the crow feathers show in the background.</item>
@@ -757,4 +758,38 @@
     <string name="tr_pack_no_file">That pack is not on GitHub yet</string>
     <string name="tr_pack_network">Could not download. Check the internet connection</string>
     <string name="tr_pack_broken">The download was damaged. Try again</string>
+    <string name="rd_title">Reader</string>
+    <string name="rd_tile_sub">Remembers your page, sections, night look</string>
+    <string name="rd_open">Open a PDF</string>
+    <string name="rd_recent">Recently read</string>
+    <string name="rd_stopped_at">Page %1$d of %2$d</string>
+    <string name="rd_intro">A light reader for your PDFs: it opens each file where you stopped, jumps by its sections, and has a sepia and a night look with its own brightness.</string>
+    <string name="rd_page_n">Page %1$d</string>
+    <string name="rd_sections">Sections</string>
+    <string name="rd_look">Reading look</string>
+    <string name="rd_mode_paper">Paper</string>
+    <string name="rd_mode_sepia">Sepia</string>
+    <string name="rd_mode_night">Night</string>
+    <string name="rd_own_brightness">Own brightness while reading</string>
+    <string name="rd_look_note">Two fingers to zoom, double tap to zoom in or out, one tap hides the bars.</string>
+    <string name="rd_print">Add to the print queue</string>
+    <string name="rd_no_sections">This file has no bookmarks, so here it is in equal parts.</string>
+    <string name="rd_pages_range">Pages %1$d–%2$d</string>
+    <string name="rd_save_section">Save these pages as a PDF</string>
+    <string name="rd_goto">Go to page</string>
+    <string name="rd_go">Go</string>
+    <string name="tr_open">Open</string>
+    <string name="tr_copy_orig">Copy original</string>
+    <string name="tr_copy_tr">Copy translation</string>
+    <string name="tr_copied">Copied</string>
+    <string name="tr_print">Print</string>
+    <string name="tr_making">Writing the translated file…</string>
+    <string name="tr_mode_under_small">Small, under each line</string>
+    <string name="tr_mode_inplace">In place of the text</string>
+    <string name="ed_done_title">Edited</string>
+    <string name="ed_save_copy">Save a copy</string>
+    <string name="ed_add_queue">Add to the print queue</string>
+    <string name="ed_edit_again">Edit again</string>
+    <string name="ed_done">Done</string>
+    <string name="ed_done_note">The edited picture is not in the print queue unless you add it.</string>
 </resources>

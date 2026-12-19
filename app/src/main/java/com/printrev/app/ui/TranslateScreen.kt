@@ -82,8 +82,9 @@ import java.util.Locale
  * original or under each paragraph on a highlight. Language packs come from the project's GitHub page.
  */
 @Composable
-fun TranslateScreen(vm: AppViewModel, onClose: () -> Unit) {
+fun TranslateScreen(vm: AppViewModel, initial: Uri? = null, onClose: () -> Unit, openReader: (Uri) -> Unit) {
     val tv: TranslateViewModel = viewModel()
+    LaunchedEffect(initial) { if (initial != null && tv.sourceUri != initial) tv.choose(initial) }
     var storeOpen by remember { mutableStateOf(false) }
     BackHandler { if (storeOpen) storeOpen = false else onClose() }
     tv.message?.let { key ->
@@ -94,7 +95,7 @@ fun TranslateScreen(vm: AppViewModel, onClose: () -> Unit) {
             tv.message = null
         }
     }
-    if (storeOpen) LanguageStore(tv) { storeOpen = false } else TranslateMain(vm, tv, onClose) { storeOpen = true }
+    if (storeOpen) LanguageStore(tv) { storeOpen = false } else TranslateMain(vm, tv, onClose, openReader) { storeOpen = true }
 }
 
 @Composable
@@ -105,7 +106,7 @@ private fun langName(code: String): String {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () -> Unit, openStore: () -> Unit) {
+private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () -> Unit, openReader: (Uri) -> Unit, openStore: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) tv.choose(u) }
@@ -114,7 +115,9 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
     }
     var typing by remember { mutableStateOf(false) }
     val stage = tv.stage
-    val busy = stage is TrStage.Reading || stage is TrStage.Translating
+    val busy = stage is TrStage.Reading || stage is TrStage.Translating || stage is TrStage.Writing
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    fun copy(text: String) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); vm.notify(UiMessage("tr_copied", null)) }
     val hasSource = tv.sourceUri != null || tv.pasted.isNotBlank()
 
     SubPage(stringResource(R.string.tr_title), onClose, bottomBar = {
@@ -123,13 +126,16 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
                 when (stage) {
                     is TrStage.Reading -> ProgressLine(stringResource(R.string.tr_reading, stage.page + 1, stage.pages), -1f)
                     is TrStage.Translating -> ProgressLine(stringResource(R.string.tr_translating, stage.done, stage.total), stage.done.toFloat() / stage.total.coerceAtLeast(1))
+                    is TrStage.Writing -> ProgressLine(stringResource(R.string.tr_making), -1f)
                     else -> {}
                 }
                 if (stage is TrStage.Done) {
+                    // Nothing goes to the print queue by itself: printing is its own button.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { tv.output?.let(openReader) }, enabled = tv.output != null, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_open)) }
                         OutlinedButton(onClick = { save.launch(tv.outputName()) }, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_save_pdf)) }
-                        Button(onClick = { scope.launch { vm.addUris(listOf(tv.writeTemp()), copy = true); vm.notify(UiMessage("tr_queued", null)) } },
-                            modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_to_queue)) }
+                        OutlinedButton(onClick = { tv.output?.let { vm.addUris(listOf(it), copy = true); vm.notify(UiMessage("tr_queued", null)) } },
+                            enabled = tv.output != null, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_print)) }
                     }
                 } else if (busy) {
                     OutlinedButton(onClick = { tv.cancel() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(stringResource(R.string.cancel)) }
@@ -190,8 +196,8 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
         SectionTitle(stringResource(R.string.tr_layout))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             TrMode.entries.forEachIndexed { i, m ->
-                SegmentedButton(selected = tv.mode == m, onClick = { tv.mode = m }, shape = SegmentedButtonDefaults.itemShape(i, TrMode.entries.size)) {
-                    Text(stringResource(if (m == TrMode.UNDER) R.string.tr_mode_under else R.string.tr_mode_replace))
+                SegmentedButton(selected = tv.mode == m, onClick = { if (tv.mode != m) { tv.mode = m; tv.remember(); tv.rewrite() } }, shape = SegmentedButtonDefaults.itemShape(i, TrMode.entries.size)) {
+                    Text(stringResource(if (m == TrMode.UNDER) R.string.tr_mode_under_small else R.string.tr_mode_inplace))
                 }
             }
         }
@@ -201,7 +207,7 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
                 TrMark.entries.forEach { m ->
                     val sel = tv.mark == m
                     Box(Modifier.size(34.dp).clip(CircleShape).background(Color(m.fill))
-                        .border(if (sel) 3.dp else 1.dp, Color(m.edge), CircleShape).clickable { tv.mark = m })
+                        .border(if (sel) 3.dp else 1.dp, Color(m.edge), CircleShape).clickable { if (tv.mark != m) { tv.mark = m; tv.remember(); tv.rewrite() } })
                 }
             }
         }
@@ -210,7 +216,15 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
         // Result preview
         if (tv.blocks.isNotEmpty() && tv.results.isNotEmpty()) {
             SectionTitle(stringResource(R.string.tr_preview))
-            tv.blocks.take(40).forEachIndexed { i, b -> PreviewBlock(b.text, tv.results.getOrNull(i), b.keep, tv) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { copy(tv.originalText()) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tr_copy_orig)) }
+                OutlinedButton(onClick = { copy(tv.translatedText()) }, enabled = stage is TrStage.Done, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tr_copy_tr)) }
+            }
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tv.blocks.take(40).forEachIndexed { i, b -> PreviewBlock(b.text, tv.results.getOrNull(i), b.keep, tv) }
+                }
+            }
             if (tv.blocks.size > 40) Note(stringResource(R.string.tr_more, tv.blocks.size - 40))
         } else if (!hasSource) {
             Spacer(Modifier.height(12.dp))

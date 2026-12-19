@@ -31,7 +31,9 @@ import java.io.File
  */
 class DocText(private val ctx: Context, private val store: PackStore) {
 
-    class Result(val lines: List<TextLine>, val lang: String, val scannedPages: Int, val missingOcr: Boolean)
+    /** [pageSizes] are in the same units as the line positions: PDF points, or picture pixels. */
+    class Result(val lines: List<TextLine>, val lang: String, val scannedPages: Int, val missingOcr: Boolean,
+                 val pageSizes: List<Pair<Float, Float>> = emptyList(), val isPdf: Boolean = true)
 
     fun read(uri: Uri, hintLang: String?, progress: (Int, Int) -> Unit, cancelled: () -> Boolean): Result =
         if (PdfTools.isPdf(ctx, uri)) readPdf(uri, hintLang, progress, cancelled) else readImage(uri, hintLang)
@@ -76,14 +78,18 @@ class DocText(private val ctx: Context, private val store: PackStore) {
             }
         }
         lines.sortWith(compareBy({ it.page }, { it.top }))
-        return Result(lines, guess(lines, hintLang), needOcr.size, missing)
+        val sizes = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            PdfRenderer(pfd).use { r -> (0 until r.pageCount).map { i -> r.openPage(i).use { it.width.toFloat() to it.height.toFloat() } } }
+        }.orEmpty()
+        return Result(lines, guess(lines, hintLang), needOcr.size, missing, sizes, true)
     }
 
     private fun readImage(uri: Uri, hintLang: String?): Result {
-        val bmp = loadUpright(uri, 2400) ?: return Result(emptyList(), hintLang ?: "und", 1, false)
+        val bmp = loadUpright(ctx, uri, MAX_PICTURE) ?: return Result(emptyList(), hintLang ?: "und", 1, false, isPdf = false)
         val ocr = ocrBitmap(bmp, 0, hintLang, 1f)
+        val size = bmp.width.toFloat() to bmp.height.toFloat()
         bmp.recycle()
-        return Result(ocr.orEmpty(), guess(ocr.orEmpty(), hintLang), 1, ocr == null)
+        return Result(ocr.orEmpty(), guess(ocr.orEmpty(), hintLang), 1, ocr == null, listOf(size), false)
     }
 
     private fun guess(lines: List<TextLine>, hint: String?) =
@@ -137,20 +143,6 @@ class DocText(private val ctx: Context, private val store: PackStore) {
         return Gray(w, h, px)
     }
 
-    private fun loadUpright(uri: Uri, maxLong: Int): Bitmap? {
-        val cr = ctx.contentResolver
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-        if (o.outWidth <= 0) return null
-        var sample = 1
-        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxLong) sample *= 2
-        val bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
-        val deg = runCatching { cr.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0 }.getOrDefault(0)
-        if (deg == 0) return bmp
-        val m = Matrix().apply { postRotate(deg.toFloat()) }
-        return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
-    }
-
     /** PDFBox's text reader, keeping each line with where it sits on the page. */
     private class PageLines(val page: Int) : PDFTextStripper() {
         val out = ArrayList<TextLine>()
@@ -174,6 +166,24 @@ class DocText(private val ctx: Context, private val store: PackStore) {
             if (last != null && kotlin.math.abs(last.bottom - b) < (b - t) * 0.5f) {
                 out[out.size - 1] = last.copy(text = last.text + " " + text, left = minOf(last.left, l), right = maxOf(last.right, r), top = minOf(last.top, t))
             } else out.add(TextLine(text, page, l, t, r, b))
+        }
+    }
+
+    companion object {
+        const val MAX_PICTURE = 2400
+
+        fun loadUpright(ctx: Context, uri: Uri, maxLong: Int): Bitmap? {
+            val cr = ctx.contentResolver
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+            if (o.outWidth <= 0) return null
+            var sample = 1
+            while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxLong) sample *= 2
+            val bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+            val deg = runCatching { cr.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0 }.getOrDefault(0)
+            if (deg == 0) return bmp
+            val m = Matrix().apply { postRotate(deg.toFloat()) }
+            return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
         }
     }
 }

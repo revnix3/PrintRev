@@ -121,7 +121,8 @@ private val inks = listOf(0xFF111114.toInt(), 0xFFFFFFFF.toInt(), 0xFFC8102E.toI
 @Composable
 fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
     val queue by vm.queue.collectAsStateWithLifecycle()
-    val item = queue.items.firstOrNull { it.id == itemId }
+    val loose by vm.loose.collectAsStateWithLifecycle()
+    val item = queue.items.firstOrNull { it.id == itemId } ?: loose.firstOrNull { it.id == itemId }
     if (item == null) { LaunchedEffect(Unit) { onClose() }; return }
     val pages = (item.pageCount ?: 1).coerceAtLeast(1)
     var page by remember { mutableIntStateOf(0) }
