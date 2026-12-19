@@ -653,4 +653,18 @@
     <string name="ed_mark_arrow">Arrow</string>
     <string name="ed_mark_rect">Box</string>
     <string name="ed_mark_oval">Circle</string>
+    <string name="tpl_look">Look</string>
+    <string name="tpl_w_thin">Thin</string>
+    <string name="tpl_w_normal">Normal</string>
+    <string name="tpl_w_bold">Bold</string>
+    <string name="tpl_ls_solid">Solid</string>
+    <string name="tpl_ls_dashed">Dashed</string>
+    <string name="tpl_ls_dotted">Dotted</string>
+    <string name="tpl_extras">Text, logo and signature</string>
+    <string name="tpl_header">Title at the top</string>
+    <string name="tpl_footer">Note at the bottom</string>
+    <string name="tpl_page_numbers">Page numbers</string>
+    <string name="tpl_logo">Logo</string>
+    <string name="tpl_signature">Signature</string>
+    <string name="tpl_extras_note">Each kind of page remembers its own look. A logo or signature on a white or see-through background prints cleanest.</string>
 </resources>

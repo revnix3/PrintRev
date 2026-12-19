@@ -48,3 +48,13 @@ class PixelOpsTest {
         assertTrue(z5 > 1f && z10 > z5 && z10 < 1.5f)
     }
 }
+
+class TemplateStyleTest {
+    @Test fun queryRoundTrip() {
+        val s = com.printrev.core.model.TemplateStyle(color = 0xFF1E5AC8.toInt(), weight = 1.5f, line = com.printrev.core.model.LineStyle.DOTTED,
+            header = "Name: ____", footer = "PrintRev", logoUri = "file:///x/logo.png", pageNumbers = true)
+        val q = s.toQuery { java.net.URLEncoder.encode(it, "UTF-8") }
+        val map = q.trim('&').split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+        assertEquals(s, com.printrev.core.model.TemplateStyle.fromQuery { map[it] })
+    }
+}

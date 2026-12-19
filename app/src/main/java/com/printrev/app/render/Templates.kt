@@ -2,7 +2,12 @@ package com.printrev.app.render
 
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.Bitmap
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import com.printrev.core.model.LineStyle
+import com.printrev.core.model.TemplateStyle
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
@@ -41,38 +46,49 @@ object Templates {
     private const val GREY_LIGHT = 0xFFDAD6CF.toInt()
     private const val RED = 0xFFD9435A.toInt()
 
-    private fun line(color: Int, px: Float, dashed: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun line(color: Int, px: Float, ls: LineStyle = LineStyle.SOLID) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color; style = Paint.Style.STROKE; strokeWidth = px
-        if (dashed) pathEffect = DashPathEffect(floatArrayOf(px * 4, px * 4), 0f)
+        when (ls) {
+            LineStyle.SOLID -> Unit
+            LineStyle.DASHED -> pathEffect = DashPathEffect(floatArrayOf(px * 4, px * 4), 0f)
+            LineStyle.DOTTED -> { strokeCap = Paint.Cap.ROUND; pathEffect = DashPathEffect(floatArrayOf(0.01f, px * 3.2f), 0f) }
+        }
     }
 
     /** Draws template [kind] on a page of [wMm] x [hMm] rendered at [w] x [h] pixels. */
-    fun draw(c: Canvas, kind: String, w: Int, h: Int, wMm: Double, hMm: Double, spacingMm: Double, rtl: Boolean) {
+    fun draw(
+        c: Canvas, kind: String, w: Int, h: Int, wMm: Double, hMm: Double, spacingMm: Double, rtl: Boolean,
+        style: TemplateStyle = TemplateStyle(), page: Int = 0, logo: Bitmap? = null, signature: Bitmap? = null,
+    ) {
         val k = w / wMm.toFloat() // pixels per mm
-        val hair = maxOf(1f, 0.15f * k)
-        val thin = maxOf(1f, 0.25f * k)
+        val hair = maxOf(1f, 0.15f * k * style.weight)
+        val thin = maxOf(1f, 0.25f * k * style.weight)
+        val main = if (style.color == 0) GREY else style.color
+        val light = if (style.color == 0) GREY_LIGHT else mix(style.color, 0.5f)
+        val dark = if (style.color == 0) 0xFF8C8881.toInt() else style.color
+        fun ln(color: Int, px: Float, dashed: Boolean = false) = line(color, px, if (dashed) LineStyle.DASHED else style.line)
         val W = wMm.toFloat(); val H = hMm.toFloat(); val sp = spacingMm.toFloat()
         fun hLine(yMm: Float, x0: Float, x1: Float, p: Paint) = c.drawLine(x0 * k, yMm * k, x1 * k, yMm * k, p)
         fun vLine(xMm: Float, y0: Float, y1: Float, p: Paint) = c.drawLine(xMm * k, y0 * k, xMm * k, y1 * k, p)
         when (kind) {
             LINED -> {
-                val p = line(GREY, thin)
+                val p = ln(main, thin)
                 var y = 30f
                 while (y <= H - 12f) { hLine(y, 10f, W - 10f, p); y += sp }
                 // Red margin line on the side writing starts from.
                 val mx = if (rtl) W - 28f else 28f
-                vLine(mx, 0f, H, line(RED, thin))
-                hLine(20f, 10f, W - 10f, line(GREY, thin * 1.6f))
+                vLine(mx, 0f, H, ln(RED, thin))
+                hLine(20f, 10f, W - 10f, ln(main, thin * 1.6f))
             }
             CORNELL -> {
-                val p = line(GREY, thin)
+                val p = ln(main, thin)
                 val cue = if (rtl) W - 62f else 62f
                 val bottom = H - 55f
                 var y = 30f
                 while (y <= bottom) { hLine(y, 10f, W - 10f, p); y += sp }
-                vLine(cue, 22f, bottom, line(GREY, thin * 1.6f))
-                hLine(22f, 10f, W - 10f, line(GREY, thin * 1.6f))
-                hLine(bottom + 3f, 10f, W - 10f, line(GREY, thin * 1.6f))
+                vLine(cue, 22f, bottom, ln(main, thin * 1.6f))
+                hLine(22f, 10f, W - 10f, ln(main, thin * 1.6f))
+                hLine(bottom + 3f, 10f, W - 10f, ln(main, thin * 1.6f))
             }
             GRAPH -> {
                 // 5 mm: engineering paper (1 mm light, 5 mm medium, 1 cm bold). 2 mm: fine grid. 10 mm: centimetre squares.
@@ -80,7 +96,7 @@ object Templates {
                 val step = when { sp >= 10f -> 5f; sp <= 2f -> sp; else -> 1f }
                 val nx = ((W - 2 * m) / 10f).toInt() * 10; val ny = ((H - 2 * m) / 10f).toInt() * 10
                 val gx = (W - nx) / 2; val gy = (H - ny) / 2
-                val pLight = line(GREY_LIGHT, hair); val pMid = line(GREY, hair); val pMajor = line(GREY, thin * 1.4f)
+                val pLight = ln(light, hair); val pMid = ln(main, hair); val pMajor = ln(main, thin * 1.4f)
                 fun pen(mm: Float) = when { isMultiple(mm, 10f) -> pMajor; isMultiple(mm, 5f) && sp < 10f && sp > 2f -> pMid; else -> pLight }
                 var mm = 0f
                 while (mm <= nx + 1e-3f) { vLine(gx + mm, gy, gy + ny, pen(mm)); mm += step }
@@ -88,7 +104,7 @@ object Templates {
                 while (mm <= ny + 1e-3f) { hLine(gy + mm, gx, gx + nx, pen(mm)); mm += step }
             }
             DOTS -> {
-                val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GREY }
+                val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = main }
                 val r = maxOf(1f, 0.3f * k)
                 val m = 10f
                 val nx = ((W - 2 * m) / sp).toInt(); val ny = ((H - 2 * m) / sp).toInt()
@@ -96,7 +112,7 @@ object Templates {
                 for (i in 0..nx) for (j in 0..ny) c.drawCircle((gx + i * sp) * k, (gy + j * sp) * k, r, dot)
             }
             ISOMETRIC -> {
-                val p = line(GREY_LIGHT, hair)
+                val p = ln(light, hair)
                 val m = 10f
                 c.save(); c.clipRect(m * k, m * k, (W - m) * k, (H - m) * k)
                 val rowH = sp * sqrt(3f) / 2f
@@ -113,7 +129,7 @@ object Templates {
                 c.restore()
             }
             MUSIC -> {
-                val p = line(GREY, thin)
+                val p = ln(main, thin)
                 val staff = sp * 4f
                 val gap = staff * 1.6f
                 var top = 22f
@@ -124,9 +140,9 @@ object Templates {
                 }
             }
             CHECKLIST -> {
-                val p = line(GREY, thin)
-                val boxPaint = line(0xFF8C8881.toInt(), thin * 1.15f)
-                hLine(20f, 12f, W - 12f, line(GREY, thin * 1.6f))
+                val p = ln(main, thin)
+                val boxPaint = ln(dark, thin * 1.15f)
+                hLine(20f, 12f, W - 12f, ln(main, thin * 1.6f))
                 val boxSize = (sp * 0.48f).coerceIn(3.0f, 4.8f)
                 var y = 30f
                 while (y <= H - 12f) {
@@ -140,11 +156,11 @@ object Templates {
                 }
             }
             WEEKLY -> {
-                val frame = line(GREY, thin * 1.3f)
-                val rule = line(GREY_LIGHT, hair)
+                val frame = ln(main, thin * 1.3f)
+                val rule = ln(light, hair)
                 val m = 12f
                 val headerY = 21f
-                hLine(headerY, m, W - m, line(GREY, thin * 1.6f))
+                hLine(headerY, m, W - m, ln(main, thin * 1.6f))
                 val gap = 4f
                 val colW = (W - 2 * m - gap) / 2f
                 val topY = headerY + 4f
@@ -165,9 +181,9 @@ object Templates {
                 }
             }
             HANDWRITING -> {
-                val topBottom = line(GREY_LIGHT, hair)
-                val mid = line(GREY, hair, dashed = true)
-                val base = line(0xFF8C8881.toInt(), thin * 1.2f)
+                val topBottom = ln(light, hair)
+                val mid = ln(main, hair, dashed = true)
+                val base = ln(dark, thin * 1.2f)
                 val band = sp.coerceAtLeast(8f)
                 val gap = band * 0.55f
                 var y = 22f
@@ -181,6 +197,40 @@ object Templates {
             }
             RULER_FRAME -> rulerFrame(c, k, W, H, thin, hair)
         }
+        decorate(c, k, W, H, rtl, style, page, logo, signature)
+    }
+
+    /** Header and footer text, page number, logo (top corner) and signature (bottom corner). */
+    private fun decorate(c: Canvas, k: Float, W: Float, H: Float, rtl: Boolean, style: TemplateStyle, page: Int, logo: Bitmap?, signature: Bitmap?) {
+        val ink = 0xFF3A3833.toInt()
+        val startX = if (rtl) W - 12f else 12f
+        val align = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        if (style.header.isNotBlank()) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 4.2f * k; textAlign = align; typeface = Typeface.DEFAULT_BOLD }
+            c.drawText(style.header, startX * k, 15f * k, p)
+        }
+        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6E6A64.toInt(); textSize = 3f * k; textAlign = align }
+        if (style.footer.isNotBlank()) c.drawText(style.footer, startX * k, (H - 5f) * k, small)
+        if (style.pageNumbers) {
+            small.textAlign = Paint.Align.CENTER
+            c.drawText((page + 1).toString(), W / 2 * k, (H - 5f) * k, small)
+        }
+        fun place(b: Bitmap, boxW: Float, boxH: Float, top: Float, endSide: Boolean) {
+            val s = minOf(boxW / b.width, boxH / b.height)
+            val dw = b.width * s; val dh = b.height * s
+            // Logo sits on the end side (away from the header), signature at the end of the last line.
+            val atRight = if (endSide) !rtl else rtl
+            val x = if (atRight) W - 10f - dw else 10f
+            c.drawBitmap(b, null, RectF(x * k, top * k, (x + dw) * k, (top + dh) * k), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        logo?.let { place(it, 36f, 14f, 4f, endSide = true) }
+        signature?.let { place(it, 48f, 18f, H - 26f, endSide = true) }
+    }
+
+    /** [color] moved [amount] of the way to white. */
+    private fun mix(color: Int, amount: Float): Int {
+        fun ch(v: Int) = (v + (255 - v) * amount).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch((color shr 16) and 255) shl 16) or (ch((color shr 8) and 255) shl 8) or ch(color and 255)
     }
 
     private fun isMultiple(v: Float, step: Float): Boolean {

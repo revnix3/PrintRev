@@ -84,7 +84,15 @@ object TestPages {
                 val sp = uri.getQueryParameter("sp")?.toDoubleOrNull() ?: Templates.spacings(name).firstOrNull() ?: 5.0
                 val n = (uri.getQueryParameter("n")?.toIntOrNull() ?: 1).coerceIn(1, 200)
                 val rtl = uri.getQueryParameter("rtl") == "1"
-                Drawn(n, wMm, hMm) { c, _, w, h -> Templates.draw(c, name, w, h, wMm, hMm, sp, rtl) }
+                val style = com.printrev.core.model.TemplateStyle.fromQuery { uri.getQueryParameter(it) }
+                // Logo and signature are loaded once per page size and kept for every copy.
+                var cache: Triple<Int, Bitmap?, Bitmap?>? = null
+                Drawn(n, wMm, hMm) { c, i, w, h ->
+                    val cached = cache?.takeIf { it.first == w } ?: Triple(w,
+                        style.logoUri?.let { CalChart.loadPhoto(context, Uri.parse(it), (w * 0.2f).toInt()) },
+                        style.signatureUri?.let { CalChart.loadPhoto(context, Uri.parse(it), (w * 0.25f).toInt()) }).also { cache = it }
+                    Templates.draw(c, name, w, h, wMm, hMm, sp, rtl, style, i, cached.second, cached.third)
+                }
             }
             NOZZLE -> Drawn(1, 210.0, 297.0) { c, _, w, h -> nozzleCheck(c, w, h) }
             CAM_CAL -> Drawn(1, 210.0, 297.0) { c, _, w, h -> CalChart.drawCameraTarget(c, w, h) }

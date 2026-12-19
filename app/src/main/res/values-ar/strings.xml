@@ -651,4 +651,18 @@
     <string name="ed_mark_arrow">سهم</string>
     <string name="ed_mark_rect">مربع</string>
     <string name="ed_mark_oval">دائرة</string>
+    <string name="tpl_look">المظهر</string>
+    <string name="tpl_w_thin">رفيع</string>
+    <string name="tpl_w_normal">عادي</string>
+    <string name="tpl_w_bold">عريض</string>
+    <string name="tpl_ls_solid">متصل</string>
+    <string name="tpl_ls_dashed">متقطع</string>
+    <string name="tpl_ls_dotted">منقّط</string>
+    <string name="tpl_extras">نص وشعار وتوقيع</string>
+    <string name="tpl_header">عنوان في الأعلى</string>
+    <string name="tpl_footer">ملاحظة في الأسفل</string>
+    <string name="tpl_page_numbers">ترقيم الصفحات</string>
+    <string name="tpl_logo">شعار</string>
+    <string name="tpl_signature">توقيع</string>
+    <string name="tpl_extras_note">كل نوع صفحة يتذكر مظهره. الشعار أو التوقيع بخلفية بيضاء أو شفافة يُطبع أنظف.</string>
 </resources>

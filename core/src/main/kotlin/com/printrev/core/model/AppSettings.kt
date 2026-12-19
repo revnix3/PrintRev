@@ -12,6 +12,8 @@ enum class DigitStyle { WESTERN, ARABIC_INDIC }
 data class AppSettings(
     /** The version code whose "What's new" the user has already seen; it shows once per update. */
     val whatsNewSeen: Int = 0,
+    /** The look the user gave each kind of ready-made page, by kind id. */
+    val templateStyles: Map<String, TemplateStyle> = emptyMap(),
     val printers: List<SavedPrinter> = emptyList(),
     val defaultPrinterId: String? = null,
     val paperPaths: List<PaperPathProfile> = emptyList(),

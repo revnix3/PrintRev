@@ -243,8 +243,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Queues [pages] sheets of a writing/drawing template, printed at actual size so the spacing is exact. */
-    fun addTemplate(kind: String, paper: com.printrev.core.model.MediaSize, spacingMm: Double, pages: Int, rtl: Boolean) {
-        val args = "w=${paper.widthMm}&h=${paper.heightMm}&sp=$spacingMm&n=$pages&rtl=${if (rtl) 1 else 0}"
+    fun addTemplate(kind: String, paper: com.printrev.core.model.MediaSize, spacingMm: Double, pages: Int, rtl: Boolean,
+                    style: com.printrev.core.model.TemplateStyle = com.printrev.core.model.TemplateStyle()) {
+        val args = "w=${paper.widthMm}&h=${paper.heightMm}&sp=$spacingMm&n=$pages&rtl=${if (rtl) 1 else 0}" +
+            style.toQuery { Uri.encode(it) }
         val name = getApplication<Application>().getString(com.printrev.app.R.string.tpl_queue_name, templateLabel(kind), pages)
         val item = QueueItem(UUID.randomUUID().toString(), TestPages.uri(kind, args), name, "application/x-printrev-test", SourceKind.TEST_PAGE,
             pageCount = pages,
@@ -253,6 +255,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             addedAt = System.currentTimeMillis())
         c.queue.update { it.copy(items = it.items + item) }
         say("template_added")
+    }
+
+    /** Remembers the look of one kind of ready-made page. */
+    fun setTemplateStyle(kind: String, style: com.printrev.core.model.TemplateStyle) {
+        c.settings.update { it.copy(templateStyles = it.templateStyles + (kind to style)) }
+    }
+
+    /** Copies a picked logo or signature into the app (shrunk, as PNG) and returns its file:// address. */
+    suspend fun keepTemplateImage(src: Uri, name: String): String? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val bmp = com.printrev.app.render.CalChart.loadPhoto(app, src, 900) ?: return@withContext null
+        val dir = java.io.File(app.filesDir, "template_assets").apply { mkdirs() }
+        val f = java.io.File(dir, "${name}_${System.currentTimeMillis()}.png")
+        f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        Uri.fromFile(f).toString()
     }
 
     private fun templateLabel(kind: String): String = getApplication<Application>().getString(when (kind) {

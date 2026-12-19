@@ -48,6 +48,32 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.printrev.app.R
 import com.printrev.app.render.Templates
+import com.printrev.core.model.LineStyle
+import com.printrev.core.model.TemplateStyle
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.printrev.core.model.MediaSize
 import com.printrev.core.model.PaperSizes
 import kotlinx.coroutines.Dispatchers
@@ -71,30 +97,56 @@ private fun templateName(kind: String) = stringResource(when (kind) {
 
 /** Draws a template page into a small bitmap off the main thread. */
 @Composable
-private fun templateBitmap(kind: String, paper: MediaSize, spacing: Double, rtl: Boolean, widthPx: Int) =
-    produceState<Bitmap?>(null, kind, paper, spacing, rtl, widthPx) {
+private fun templateBitmap(kind: String, paper: MediaSize, spacing: Double, rtl: Boolean, widthPx: Int,
+                           style: TemplateStyle = TemplateStyle(), logo: Bitmap? = null, sign: Bitmap? = null) =
+    produceState<Bitmap?>(null, kind, paper, spacing, rtl, widthPx, style, logo, sign) {
         value = withContext(Dispatchers.Default) {
             val h = Templates.previewHeight(widthPx, paper.widthMm, paper.heightMm)
             Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888).also { b ->
                 val c = Canvas(b); c.drawColor(android.graphics.Color.WHITE)
-                Templates.draw(c, kind, widthPx, h, paper.widthMm, paper.heightMm, spacing, rtl)
+                Templates.draw(c, kind, widthPx, h, paper.widthMm, paper.heightMm, spacing, rtl, style, 0, logo, sign)
             }
         }
     }
+
+/** Line colours offered for ready-made pages: soft grey (default), then inks that print well. */
+private val lineColors = listOf(0, 0xFF6E6A64.toInt(), 0xFF7FA7D9.toInt(), 0xFF1E5AC8.toInt(), 0xFFE58A99.toInt(), 0xFFC8102E.toInt(),
+    0xFF8CC0A0.toInt(), 0xFF9A7BC4.toInt(), 0xFFC9A36B.toInt())
+
+@Composable
+private fun loadedImage(uri: String?) = produceState<Bitmap?>(null, uri) {
+    value = uri?.let { u -> withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(Uri.parse(u).path) }.getOrNull() } }
+}
 
 @Composable
 fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var kind by rememberSaveable { mutableStateOf(Templates.LINED) }
     var paperIdx by rememberSaveable { mutableIntStateOf(0) }
-    var spacing by rememberSaveable(kind) { mutableStateOf(Templates.spacings(kind).firstOrNull() ?: 0.0) }
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    // Each kind keeps its own look and spacing.
+    val style = settings.templateStyles[kind] ?: TemplateStyle()
+    fun setStyle(f: (TemplateStyle) -> TemplateStyle) = vm.setTemplateStyle(kind, f(style))
+    val spacing = style.spacingMm.takeIf { it > 0 && it in Templates.spacings(kind) } ?: Templates.spacings(kind).firstOrNull() ?: 0.0
     var pages by rememberSaveable { mutableIntStateOf(1) }
     val paper = templatePapers[paperIdx]
+    val logo by loadedImage(style.logoUri)
+    val sign by loadedImage(style.signatureUri)
+    val scope = rememberCoroutineScope()
+    var picking by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val which = picking; picking = null
+        if (uri != null && which != null) scope.launch {
+            val kept = vm.keepTemplateImage(uri, which) ?: return@launch
+            setStyle { if (which == "logo") it.copy(logoUri = kept) else it.copy(signatureUri = kept) }
+        }
+    }
+    fun pick(which: String) { picking = which; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     SubPage(stringResource(R.string.tpl_title), onClose, bottomBar = {
         // The add button stays in reach while the options scroll.
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Button(onClick = { vm.addTemplate(kind, paper, spacing, pages, rtl); onClose() },
+            Button(onClick = { vm.addTemplate(kind, paper, spacing, pages, rtl, style); onClose() },
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp)) {
                 Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.tpl_add) + " · " + templateName(kind) + " × " + pages)
@@ -102,7 +154,7 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
         }
     }) {
         // Large preview of the chosen page.
-        val big by templateBitmap(kind, paper, spacing, rtl, 900)
+        val big by templateBitmap(kind, paper, spacing, rtl, 900, style, logo, sign)
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             Crossfade(big, label = "tpl") { b ->
                 Box(Modifier.fillMaxWidth(0.5f).aspectRatio((paper.widthMm / paper.heightMm).toFloat())
@@ -114,7 +166,9 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(Templates.all) { k ->
-                val thumb by templateBitmap(k, PaperSizes.A4, Templates.spacings(k).firstOrNull() ?: 0.0, rtl, 180)
+                val ks = settings.templateStyles[k] ?: TemplateStyle()
+                val thumb by templateBitmap(k, PaperSizes.A4, ks.spacingMm.takeIf { it > 0 } ?: Templates.spacings(k).firstOrNull() ?: 0.0, rtl, 180,
+                    ks.copy(header = "", footer = "", logoUri = null, signatureUri = null))
                 val selected = k == kind
                 Surface(
                     onClick = { kind = k }, shape = MaterialTheme.shapes.medium,
@@ -139,11 +193,49 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
             SectionTitle(stringResource(R.string.tpl_spacing))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 spacings.sorted().forEach { s ->
-                    FilterChip(selected = s == spacing, onClick = { spacing = s },
+                    FilterChip(selected = s == spacing, onClick = { setStyle { it.copy(spacingMm = s) } },
                         label = { Text(stringResource(R.string.tpl_mm, if (s % 1.0 == 0.0) s.toInt().toString() else s.toString())) })
                 }
             }
         }
+
+        SectionTitle(stringResource(R.string.tpl_look))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            lineColors.forEach { col ->
+                val on = style.color == col
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Color(if (col == 0) 0xFFB8B4AD.toInt() else col))
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .clickable { setStyle { it.copy(color = col) } }
+                    .semantics { contentDescription = if (col == 0) "default" else "#%06X".format(col and 0xFFFFFF) })
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(R.string.tpl_w_thin to 0.6f, R.string.tpl_w_normal to 1f, R.string.tpl_w_bold to 1.8f).forEach { (l, v) ->
+                FilterChip(selected = style.weight == v, onClick = { setStyle { it.copy(weight = v) } }, label = { Text(stringResource(l)) })
+            }
+            LineStyle.entries.forEach { ls ->
+                FilterChip(selected = style.line == ls, onClick = { setStyle { it.copy(line = ls) } }, label = {
+                    Text(stringResource(when (ls) { LineStyle.SOLID -> R.string.tpl_ls_solid; LineStyle.DASHED -> R.string.tpl_ls_dashed; LineStyle.DOTTED -> R.string.tpl_ls_dotted }))
+                })
+            }
+        }
+
+        SectionTitle(stringResource(R.string.tpl_extras))
+        var header by remember(kind) { mutableStateOf(style.header) }
+        var footer by remember(kind) { mutableStateOf(style.footer) }
+        OutlinedTextField(header, { header = it; setStyle { s -> s.copy(header = it.take(80)) } }, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.tpl_header)) }, singleLine = true)
+        OutlinedTextField(footer, { footer = it; setStyle { s -> s.copy(footer = it.take(80)) } }, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.tpl_footer)) }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tpl_page_numbers), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Switch(style.pageNumbers, { v -> setStyle { it.copy(pageNumbers = v) } })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ImageSlot(stringResource(R.string.tpl_logo), logo, Modifier.weight(1f), onPick = { pick("logo") }, onClear = { setStyle { it.copy(logoUri = null) } })
+            ImageSlot(stringResource(R.string.tpl_signature), sign, Modifier.weight(1f), onPick = { pick("signature") }, onClear = { setStyle { it.copy(signatureUri = null) } })
+        }
+        Note(stringResource(R.string.tpl_extras_note))
 
         SectionTitle(stringResource(R.string.tpl_paper))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,5 +248,24 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
         }
 
         Note(stringResource(R.string.tpl_note))
+    }
+}
+
+/** A small tile for a logo or a signature: shows the picture, or a button to add one. */
+@Composable
+private fun ImageSlot(label: String, image: Bitmap?, modifier: Modifier, onPick: () -> Unit, onClear: () -> Unit) {
+    Surface(onClick = onPick, modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(56.dp).clip(MaterialTheme.shapes.small).background(Color.White), contentAlignment = Alignment.Center) {
+                if (image != null) Image(image.asImageBitmap(), label, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+                else Icon(Icons.Outlined.AddPhotoAlternate, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                if (image != null) IconButton(onClick = onClear, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, stringResource(R.string.remove)) }
+            }
+        }
     }
 }
