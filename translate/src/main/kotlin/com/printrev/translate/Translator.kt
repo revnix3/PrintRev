@@ -55,7 +55,7 @@ object Catalog {
  * Models are opened on first use and kept; sentences already translated are remembered, so a page
  * translated again (another colour, another layout) costs nothing.
  */
-class Translator(private val root: File, private val threads: Int = 2) : AutoCloseable {
+class Translator(private val root: File, private val threads: Int = 2, var beams: Int = 1) : AutoCloseable {
     private val open = HashMap<String, MarianModel>()
     private val memo = object : LinkedHashMap<String, String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 2000
@@ -74,7 +74,7 @@ class Translator(private val root: File, private val threads: Int = 2) : AutoClo
         var text = s
         for (p in route) {
             val key = p.id + "\u0000" + text
-            text = synchronized(memo) { memo[key] } ?: model(p).translate(text, cancelled).also { synchronized(memo) { memo[key] = it } }
+            text = synchronized(memo) { memo[key] } ?: model(p).translateBeam(text, beams, cancelled).also { synchronized(memo) { memo[key] = it } }
         }
         return keepEndMark(s, text, to)
     }

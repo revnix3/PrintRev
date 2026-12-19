@@ -151,5 +151,119 @@ class MarianModel(dir: File, threads: Int = 2, private val prefix: String = "") 
         return detokenize(out.toIntArray())
     }
 
+    /**
+     * Beam search: keeps the [beams] best partial sentences at each word instead of only the best word,
+     * which fixes most of the odd word choices of the greedy way. About [beams] times the work.
+     */
+    fun translateBeam(text: String, beams: Int = 3, cancelled: () -> Boolean = { false }): String {
+        if (text.isBlank()) return text
+        if (beams <= 1) return translate(text, cancelled)
+        val input = tokenize(text)
+        val len = input.size
+        val B = beams.toLong()
+        val inIds = OnnxTensor.createTensor(env, LongBuffer.wrap(input), longArrayOf(1, len.toLong()))
+        val mask1 = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(len) { 1 }), longArrayOf(1, len.toLong()))
+        val encOut = encoder.run(mapOf("input_ids" to inIds, "attention_mask" to mask1))
+        val h1 = (encOut.get(0) as OnnxTensor)
+        val hb = h1.floatBuffer; val hArr = FloatArray(hb.remaining()); hb.get(hArr)
+        val hidden = OnnxTensor.createTensor(env, FloatBuffer.wrap(FloatArray(beams * hArr.size) { hArr[it % hArr.size] }), longArrayOf(B, len.toLong(), (hArr.size / len).toLong()))
+        val mask = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(beams * len) { 1 }), longArrayOf(B, len.toLong()))
+        val limit = minOf(maxLength, len * 2 + 16)
+        var seqs = List(beams) { IntArray(0) }
+        var scores = DoubleArray(beams) { if (it == 0) 0.0 else Double.NEGATIVE_INFINITY }
+        val finished = ArrayList<Pair<IntArray, Double>>()
+        var first: OrtSession.Result? = null
+        var decPast: Map<String, OnnxTensor> = emptyMap()
+        val empty = HashMap<String, OnnxTensor>()
+        try {
+            for (step in 0 until limit) {
+                if (cancelled()) break
+                val feeds = HashMap<String, OnnxTensor>()
+                val tokens = LongArray(beams) { (seqs[it].lastOrNull() ?: start).toLong() }
+                feeds["input_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(tokens), longArrayOf(B, 1))
+                feeds["encoder_attention_mask"] = mask
+                feeds["encoder_hidden_states"] = hidden
+                val useCache = step > 0
+                if ("use_cache_branch" in decoder.inputNames) feeds["use_cache_branch"] = OnnxTensor.createTensor(env, booleanArrayOf(useCache))
+                for (name in pastNames) {
+                    feeds[name] = if (!useCache) empty.getOrPut(name) {
+                        OnnxTensor.createTensor(env, FloatBuffer.allocate(0), longArrayOf(B, heads.toLong(), 0, headDim.toLong()))
+                    } else if (".encoder." in name) first!!.get(name.replace("past_key_values", "present")).get() as OnnxTensor
+                    else decPast.getValue(name)
+                }
+                val res = decoder.run(feeds)
+                feeds["input_ids"]?.close(); feeds["use_cache_branch"]?.close()
+                if (step > 0) decPast.values.forEach { it.close() }
+                val logits = res.get("logits").get() as OnnxTensor
+                val v = logits.info.shape.last().toInt()
+                val lb = logits.floatBuffer
+                val per = lb.limit() / beams   // values per beam: 1 step × vocab
+                data class Cand(val beam: Int, val tok: Int, val score: Double)
+                val cands = ArrayList<Cand>()
+                for (b in 0 until beams) {
+                    if (scores[b] == Double.NEGATIVE_INFINITY) continue
+                    val base = b * per + per - v
+                    var mx = Float.NEGATIVE_INFINITY
+                    for (i in 0 until v) if (i != pad) mx = maxOf(mx, lb.get(base + i))
+                    var sum = 0.0
+                    for (i in 0 until v) if (i != pad) sum += Math.exp((lb.get(base + i) - mx).toDouble())
+                    val lse = mx + Math.log(sum)
+                    // The best few words of this beam.
+                    val top = IntArray(beams + 1) { -1 }; val topV = FloatArray(beams + 1) { Float.NEGATIVE_INFINITY }
+                    for (i in 0 until v) {
+                        if (i == pad) continue
+                        val x = lb.get(base + i)
+                        if (x > topV[beams]) {
+                            var j = beams
+                            while (j > 0 && x > topV[j - 1]) { topV[j] = topV[j - 1]; top[j] = top[j - 1]; j-- }
+                            topV[j] = x; top[j] = i
+                        }
+                    }
+                    for (j in 0..beams) if (top[j] >= 0) cands += Cand(b, top[j], scores[b] + (topV[j] - lse))
+                }
+                cands.sortByDescending { it.score }
+                val next = ArrayList<Cand>()
+                for (c in cands) {
+                    if (c.tok == eos) {
+                        val l = seqs[c.beam].size + 1
+                        finished += seqs[c.beam] to c.score / l
+                    } else next += c
+                    if (next.size == beams) break
+                }
+                val parents = IntArray(beams) { next.getOrNull(it)?.beam ?: 0 }
+                seqs = List(beams) { i -> next.getOrNull(i)?.let { seqs[it.beam] + it.tok } ?: seqs[parents[i]] }
+                scores = DoubleArray(beams) { i -> next.getOrNull(i)?.score ?: Double.NEGATIVE_INFINITY }
+                // Carry each surviving beam's own past forward.
+                val np = HashMap<String, OnnxTensor>()
+                for (name in pastNames) {
+                    if (".encoder." in name) continue
+                    val t = res.get(name.replace("past_key_values", "present")).get() as OnnxTensor
+                    val shape = t.info.shape
+                    val fb = t.floatBuffer; val arr = FloatArray(fb.remaining()); fb.get(arr)
+                    val row = arr.size / beams
+                    val out = FloatArray(arr.size)
+                    for (i in 0 until beams) System.arraycopy(arr, parents[i] * row, out, i * row, row)
+                    np[name] = OnnxTensor.createTensor(env, FloatBuffer.wrap(out), shape)
+                }
+                decPast = np
+                if (step == 0) first = res else res.close()
+                val bestLive = scores.maxOrNull() ?: Double.NEGATIVE_INFINITY
+                val bestDone = finished.maxOfOrNull { it.second } ?: Double.NEGATIVE_INFINITY
+                // Stop once enough sentences ended and no open one can still beat them.
+                if (finished.size >= beams && bestDone >= bestLive / (seqs[0].size + 1)) break
+                if (bestLive == Double.NEGATIVE_INFINITY) break
+                val s0 = seqs[0]
+                if (s0.size > 12 && s0.takeLast(6).toSet().size == 1) break
+            }
+        } finally {
+            decPast.values.forEach { it.close() }
+            first?.close()
+            empty.values.forEach { it.close() }
+            encOut.close(); inIds.close(); mask1.close(); hidden.close(); mask.close()
+        }
+        val best = finished.maxByOrNull { it.second }?.first ?: seqs[0]
+        return detokenize(best)
+    }
+
     override fun close() { encoder.close(); decoder.close() }
 }

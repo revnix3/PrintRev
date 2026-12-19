@@ -144,6 +144,10 @@ object TextKit {
         val heights = lines.map { it.height }.filter { it > 0 }.sorted()
         val lineH = heights.getOrNull(heights.size / 2) ?: 10f
         val width = (lines.maxOfOrNull { it.right } ?: 0f) - (lines.minOfOrNull { it.left } ?: 0f)
+        // The usual space between two lines of one paragraph, from the page itself.
+        val gaps = lines.zipWithNext().filter { (a, b) -> a.page == b.page && b.top > a.top }.map { (a, b) -> b.top - a.bottom }.sorted()
+        val usualGap = gaps.getOrNull(gaps.size / 3)?.coerceAtLeast(0f) ?: (lineH * 0.2f)
+        val item = Regex("^\\s*(\\d{1,3}[.)\\-]|[•▪●◦\\-–*]|[a-zA-Z][.)]|[٠-٩]{1,3}[.)\\-])\\s")
         for ((i, l) in lines.withIndex()) {
             if (l.text.isBlank()) { flush(); continue }
             if (isMath(l.text)) { flush(); out.add(Block(l.page, l.text.trim(), true, listOf(l))); continue }
@@ -151,10 +155,12 @@ object TextKit {
             if (prev != null) {
                 val gap = l.top - prev.bottom
                 val newPage = l.page != prev.page
-                val bigGap = gap > lineH * 0.9f
+                val bigGap = gap > maxOf(usualGap * 2.2f + 1f, lineH * 0.45f)
                 val prevShort = width > 0 && (prev.right - prev.left) < width * 0.6f && prev.text.trimEnd().lastOrNull()?.let { it in ".:!?؟" } == true
-                val heading = kotlin.math.abs(l.height - prev.height) > lineH * 0.35f
-                if (newPage || bigGap || prevShort || heading) flush()
+                val heading = kotlin.math.abs(l.height - prev.height) > lineH * 0.25f
+                val listItem = item.containsMatchIn(l.text)
+                val indent = kotlin.math.abs(l.left - prev.left) > lineH * 1.5f && kotlin.math.abs(l.right - prev.right) > lineH * 1.5f
+                if (newPage || bigGap || prevShort || heading || listItem || indent) flush()
             }
             cur.add(l)
             if (i == lines.lastIndex) flush()

@@ -10,10 +10,13 @@ class MarianTest {
 
     @Test fun translatesBothWays() {
         assumeTrue(root.isNotEmpty() && File(root, "en-ar").isDirectory)
-        val t = Translator(File(root))
+        val t = Translator(File(root), beams = (System.getProperty("beams") ?: "3").toInt())
         val samples = listOf(
             "en" to "The printer is out of paper. Please load more sheets and press OK.",
             "en" to "Scanning a document takes about ten seconds.",
+            "en" to "Generate, analyse and plot basic discrete-time signals, namely the unit step function and the unit impulse.",
+            "en" to "These basic signals are the building blocks of every digital communication system.",
+            "en" to "Use the stem function in MATLAB to draw discrete-time sequences.",
             "ar" to "الطابعة متصلة بالشبكة اللاسلكية في المكتب.",
             "ar" to "أرسل لي الملف قبل الاجتماع غدا من فضلك.",
         )

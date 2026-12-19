@@ -144,7 +144,7 @@ class DocText(private val ctx: Context, private val store: PackStore) {
     }
 
     /** PDFBox's text reader, keeping each line with where it sits on the page. */
-    private class PageLines(val page: Int) : PDFTextStripper() {
+    internal class PageLines(val page: Int) : PDFTextStripper() {
         val out = ArrayList<TextLine>()
         init { sortByPosition = true }
 
@@ -158,13 +158,17 @@ class DocText(private val ctx: Context, private val store: PackStore) {
             if (text.isBlank() || positions.isEmpty()) return
             var l = Float.MAX_VALUE; var r = 0f; var t = Float.MAX_VALUE; var b = 0f
             for (p in positions) {
+                if (p.unicode.isNullOrBlank()) continue
+                // heightDir is often only the height of small letters; the font size gives the real line.
+                val size = maxOf(p.fontSizeInPt, p.heightDir * 1.35f, 4f).coerceAtMost(120f)
                 l = minOf(l, p.xDirAdj); r = maxOf(r, p.xDirAdj + p.widthDirAdj)
-                t = minOf(t, p.yDirAdj - p.heightDir); b = maxOf(b, p.yDirAdj)
+                t = minOf(t, p.yDirAdj - size * 0.82f); b = maxOf(b, p.yDirAdj + size * 0.22f)
             }
+            if (r <= l || b <= t) return
             // Pieces of the same line come one by one: join them when they share a baseline.
             val last = out.lastOrNull()
-            if (last != null && kotlin.math.abs(last.bottom - b) < (b - t) * 0.5f) {
-                out[out.size - 1] = last.copy(text = last.text + " " + text, left = minOf(last.left, l), right = maxOf(last.right, r), top = minOf(last.top, t))
+            if (last != null && kotlin.math.abs(last.bottom - b) < (b - t) * 0.3f && l > last.left - 1f) {
+                out[out.size - 1] = last.copy(text = last.text + " " + text, left = minOf(last.left, l), right = maxOf(last.right, r), top = minOf(last.top, t), bottom = maxOf(last.bottom, b))
             } else out.add(TextLine(text, page, l, t, r, b))
         }
     }

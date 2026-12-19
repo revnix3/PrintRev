@@ -113,7 +113,7 @@ object OverlayPdf {
             emit(wPt, hPt) { c ->
                 c.scale(toPt, toPt)
                 c.drawBitmap(bmp, null, RectF(0f, 0f, pw, ph), filter)
-                if (mode == TrMode.REPLACE) for (l in lines) replaceLine(c, bmp, k, l, chunks[l] ?: continue, to)
+                if (mode == TrMode.REPLACE) for (l in lines) replaceLine(c, bmp, k, l, chunks[l] ?: continue, spans[l] ?: (l.left to l.right), to)
             }
             return
         }
@@ -184,14 +184,21 @@ object OverlayPdf {
     }
 
     /** Covers one line with the paper colour around it and writes the translation in that place. */
-    private fun replaceLine(c: Canvas, bmp: Bitmap, k: Float, l: TextLine, text: String, to: String) {
+    private fun replaceLine(c: Canvas, bmp: Bitmap, k: Float, l: TextLine, text: String, span: Pair<Float, Float>, to: String) {
         val paper = paperAround(bmp, k, l)
-        val box = RectF(l.left - 1f, l.top - 1f, l.right + 1f, l.bottom + 1f)
+        val box = RectF(l.left - 1f, l.top - 0.5f, l.right + 1f, l.bottom + 0.5f)
         c.drawRect(box, Paint().apply { color = paper })
-        var size = l.height * 0.85f
-        var lay = small(text, (l.right - l.left).toInt(), size, to)
-        while ((lay.height > l.height * 1.25f || lay.lineCount > 2) && size > l.height * 0.4f) { size *= 0.9f; lay = small(text, (l.right - l.left).toInt(), size, to) }
-        c.save(); c.translate(l.left, l.top + (l.height - lay.height) / 2f); lay.draw(c); c.restore()
+        // The translation may use the paragraph's full width, so it keeps a readable size; it starts on
+        // the side its own language reads from.
+        val width = (span.second - span.first).toInt().coerceAtLeast(40)
+        var size = l.height * 0.72f
+        var lay = small(text, width, size, to)
+        while (lay.lineCount > 1 && size > l.height * 0.5f) { size *= 0.92f; lay = small(text, width, size, to) }
+        if (lay.lineCount > 1) {
+            // Still too long for one line: let the line's own box grow a little downward.
+            c.drawRect(RectF(span.first - 1f, l.bottom, span.second + 1f, l.top + lay.height + 1f), Paint().apply { color = paper })
+        }
+        c.save(); c.translate(span.first, l.top + ((l.height - lay.height) / 2f).coerceAtLeast(0f)); lay.draw(c); c.restore()
     }
 
     private fun paperAround(bmp: Bitmap, k: Float, l: TextLine): Int {
