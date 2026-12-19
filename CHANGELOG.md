@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-19
+
+### Added
+- Font choice in Settings: five bundled typefaces that cover Arabic and Latin. Formal: Plex,
+  Naskh, Tajawal. Casual: Lemonada, Marhey. Each card shows the font in its own face.
+- Faint leaves behind the main tabs, tinted with the chosen palette in slightly different shades.
+  They can be turned off in Settings.
+- Tablets, foldables and landscape get a side navigation rail, and the tabs keep a readable width
+  instead of stretching across the screen.
+
+### Changed
+- The Print button now sits in a bar at the bottom of the queue, in thumb reach; the second
+  "Add files" button is gone (the top card already has it).
+- Reorder arrows show only on waiting jobs that can actually move.
+- Palette dots redrawn: accent and its light tone split on the diagonal, readable in dark mode, with
+  a clear ring around the chosen one.
+- Ink names and percentages follow the app language (أسود، سماوي… and ٪).
+- The printer card shows the address under the name instead of repeating the model, and no longer
+  says "borderless: not reported".
+
+### Fixed
+- "Share report" on a printer card wrapped to one letter per line on narrow phones.
+- Printer database: DCP-T520W has its own entry with manual two-sided printing (it was merged with
+  the T720DW, which turns paper automatically).
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

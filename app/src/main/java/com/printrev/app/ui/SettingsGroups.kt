@@ -234,10 +234,13 @@ fun PrinterDefaultsRow(vm: AppViewModel, p: SavedPrinter) {
         PrinterDbInfo(vm, p, settings)
         Text(stringResource(if (p.defaultSettings != null) R.string.printer_defaults_on else R.string.printer_defaults_off),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Wraps onto a second line on narrow screens instead of squeezing a button to one letter per line.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             OutlinedButton(onClick = { vm.setPrinterDefaults(p.id, queue.batchSettings) }) { Text(stringResource(R.string.printer_defaults_save)) }
             if (p.defaultSettings != null) TextButton(onClick = { vm.setPrinterDefaults(p.id, null) }) { Text(stringResource(R.string.printer_defaults_clear)) }
-            Spacer(Modifier.weight(1f))
             TextButton(onClick = {
                 val path = settings.paperPaths.firstOrNull { it.printerId == p.id }
                 val f = AssetPrinterDb.exportReport(ctx, p, path)

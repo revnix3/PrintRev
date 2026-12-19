@@ -81,6 +81,13 @@ enum class ThemePalette { INK_RED, CROW_BLUE, MOSS, SEPIA, GRAPHITE }
 @Serializable
 enum class CornerStyle { ROUND, SOFT, SHARP }
 
+/**
+ * Typefaces bundled with the app; each covers Arabic and Latin. PLEX, NASKH and TAJAWAL are calm
+ * and formal; LEMONADA and MARHEY are casual.
+ */
+@Serializable
+enum class AppFont { PLEX, NASKH, TAJAWAL, LEMONADA, MARHEY }
+
 @Serializable
 data class ThemePrefs(
     val mode: ThemeMode = ThemeMode.SYSTEM,
@@ -90,4 +97,7 @@ data class ThemePrefs(
     /** Dark mode uses true black backgrounds (saves power on OLED screens). */
     val pureBlack: Boolean = false,
     val corners: CornerStyle = CornerStyle.ROUND,
+    val font: AppFont = AppFont.PLEX,
+    /** Faint leaves behind the screens, tinted with the palette. */
+    val leaves: Boolean = true,
 )

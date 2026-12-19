@@ -435,6 +435,16 @@
     <string name="set_dynamic_color_sub">استخدم ألوان Material You من خلفية هاتفك بدل اللوحة</string>
     <string name="set_pure_black">أسود كامل في الوضع الداكن</string>
     <string name="set_pure_black_sub">يوفّر البطارية في شاشات OLED</string>
+    <string name="set_font">الخط</string>
+    <string name="font_group_formal">رسمي</string>
+    <string name="font_group_casual">غير رسمي</string>
+    <string name="font_plex">بلكس</string>
+    <string name="font_naskh">نسخ</string>
+    <string name="font_tajawal">تجوال</string>
+    <string name="font_lemonada">ليمونادة</string>
+    <string name="font_marhey">مرحى</string>
+    <string name="set_leaves">أوراق في الخلفية</string>
+    <string name="set_leaves_sub">أوراق شجر خفيفة بلون الثيم</string>
     <string name="set_corners">الزوايا</string>
     <string name="corners_round">دائرية</string>
     <string name="corners_soft">ناعمة</string>
@@ -547,4 +557,11 @@
     <string name="cal_load">تحميل</string>
     <string name="cal_chart_name">لوحة معايرة الألوان</string>
     <string name="msg_cal_chart_sent">أُرسلت اللوحة إلى الطابعة</string>
+    <string name="ink_black">أسود</string>
+    <string name="ink_photo_black">أسود للصور</string>
+    <string name="ink_cyan">سماوي</string>
+    <string name="ink_magenta">أرجواني</string>
+    <string name="ink_yellow">أصفر</string>
+    <string name="ink_tricolor">ألوان</string>
+    <string name="ink_percent">%1$d٪</string>
 </resources>

@@ -1,0 +1,6 @@
+• Pick one of five fonts: three formal, two casual
+• Faint leaves in the background that follow the palette
+• Side navigation on tablets and in landscape
+• Print button moved to a bar at the bottom of the queue
+• Clearer palette dots, ink names in your language
+• Fixed the squeezed "Share report" button

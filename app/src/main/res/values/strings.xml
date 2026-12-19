@@ -436,6 +436,17 @@
     <string name="set_dynamic_color_sub">Use your phone\'s Material You colours instead of the palette</string>
     <string name="set_pure_black">Pure black in dark mode</string>
     <string name="set_pure_black_sub">Saves battery on OLED screens</string>
+    <string name="set_font">Font</string>
+    <string name="font_group_formal">Formal</string>
+    <string name="font_group_casual">Casual</string>
+    <string name="font_sample" translatable="false">أبجد Aa</string>
+    <string name="font_plex">Plex</string>
+    <string name="font_naskh">Naskh</string>
+    <string name="font_tajawal">Tajawal</string>
+    <string name="font_lemonada">Lemonada</string>
+    <string name="font_marhey">Marhey</string>
+    <string name="set_leaves">Leaves in the background</string>
+    <string name="set_leaves_sub">Faint leaves in the colour of the palette</string>
     <string name="set_corners">Corners</string>
     <string name="corners_round">Round</string>
     <string name="corners_soft">Soft</string>
@@ -548,4 +559,11 @@
     <string name="cal_load">Load</string>
     <string name="cal_chart_name">Colour calibration chart</string>
     <string name="msg_cal_chart_sent">Chart sent to the printer</string>
+    <string name="ink_black">Black</string>
+    <string name="ink_photo_black">Photo black</string>
+    <string name="ink_cyan">Cyan</string>
+    <string name="ink_magenta">Magenta</string>
+    <string name="ink_yellow">Yellow</string>
+    <string name="ink_tricolor">Colour</string>
+    <string name="ink_percent">%1$d%%</string>
 </resources>

@@ -198,7 +198,9 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (selected) Icon(Icons.Filled.CheckCircle, stringResource(R.string.printers_default), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(18.dp))
                     }
-                    Text(caps?.makeAndModel ?: p.uri, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The model usually repeats the name; then the address is the more useful second line.
+                    val model = caps?.makeAndModel?.takeIf { !it.equals(p.name, ignoreCase = true) }
+                    Text(model ?: (runCatching { java.net.URI(p.uri).let { u -> u.host + (if (u.port > 0) ":" + u.port else "") } }.getOrNull() ?: p.uri), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = { vm.refresh(p) }) { Icon(Icons.Filled.Refresh, stringResource(R.string.printers_refresh)) }
                 IconButton(onClick = { confirmRemove = true }) { Icon(Icons.Outlined.Delete, stringResource(R.string.remove)) }
@@ -218,10 +220,10 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(state) + (caps.stateMessage?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
                     }
+                    // Saying nothing beats "not reported": many printers never list borderless sizes.
                     val borderless = caps.borderlessSizes
-                    Text(
-                        if (borderless.isEmpty()) stringResource(R.string.printers_no_borderless)
-                        else stringResource(R.string.printers_borderless_sizes, borderless.map { paperLabel(it) }.joinToString("، ")),
+                    if (borderless.isNotEmpty()) Text(
+                        stringResource(R.string.printers_borderless_sizes, borderless.map { paperLabel(it) }.joinToString("، ")),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     p.scanner?.let { sc ->
@@ -319,6 +321,22 @@ private fun ToolRow(icon: ImageVector, title: String, sub: String, tonal: Boolea
     }
 }
 
+/** Printers report ink names in English ("Black", "PGBK", "Cyan ink"); show the common ones in the app's language. */
+@Composable
+fun inkName(raw: String): String {
+    val n = raw.lowercase()
+    val id = when {
+        "photo" in n && "black" in n -> R.string.ink_photo_black
+        "black" in n || n == "k" || n == "pgbk" || n == "bk" -> R.string.ink_black
+        "cyan" in n -> R.string.ink_cyan
+        "magenta" in n -> R.string.ink_magenta
+        "yellow" in n -> R.string.ink_yellow
+        "tri" in n && "colo" in n -> R.string.ink_tricolor
+        else -> 0
+    }
+    return if (id != 0) stringResource(id) else raw
+}
+
 @Composable
 private fun InkBar(mk: com.printrev.core.model.Marker) {
     val c = remember(mk.color) {
@@ -328,11 +346,11 @@ private fun InkBar(mk: com.printrev.core.model.Marker) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(c).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(mk.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
+        Text(inkName(mk.name), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp))
         LinearProgressIndicator(progress = { level / 100f }, color = c, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text("$level%", style = MaterialTheme.typography.labelMedium, color = if (level < 15) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.ink_percent, level), style = MaterialTheme.typography.labelMedium, color = if (level < 15) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

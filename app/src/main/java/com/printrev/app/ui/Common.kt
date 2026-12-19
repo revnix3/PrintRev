@@ -53,6 +53,9 @@ import android.os.Build
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import com.printrev.core.model.CornerStyle
+import com.printrev.core.model.AppFont
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
 import com.printrev.core.model.ThemeMode
 import com.printrev.core.model.ThemePalette
 import com.printrev.core.model.ThemePrefs
@@ -117,17 +120,47 @@ val Plex = FontFamily(
     Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
-private val AppType = Typography().let { t ->
-    fun TextStyle.plex(weight: FontWeight, size: Int? = null, line: Int? = null) = copy(
-        fontFamily = Plex, fontWeight = weight,
-        fontSize = size?.sp ?: fontSize, lineHeight = line?.sp ?: lineHeight, letterSpacing = 0.sp,
+/** One variable font file, pinned to the three weights the app uses. */
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int) = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { w ->
+        Font(res, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+    },
+)
+
+/** The bundled typefaces (all SIL Open Font License, see assets/licenses), subset to Arabic and Latin. */
+private class TypeFace(val family: FontFamily, val scale: Float = 1f, val leading: Float = 1f)
+
+private fun typeFaceOf(f: AppFont) = when (f) {
+    AppFont.PLEX -> TypeFace(Plex)
+    AppFont.NASKH -> TypeFace(variable(R.font.naskh_var), scale = 1.04f, leading = 1.1f)
+    AppFont.TAJAWAL -> TypeFace(FontFamily(
+        Font(R.font.tajawal_regular, FontWeight.Normal), Font(R.font.tajawal_medium, FontWeight.Medium), Font(R.font.tajawal_bold, FontWeight.Bold),
+    ), scale = 1.12f)
+    AppFont.LEMONADA -> TypeFace(variable(R.font.lemonada_var), scale = 0.9f, leading = 1.08f)
+    AppFont.MARHEY -> TypeFace(variable(R.font.marhey_var), scale = 0.98f, leading = 1.05f)
+}
+
+/** Family for showing a font's own name in the picker. */
+fun previewFamily(f: AppFont): FontFamily = typeFaceOf(f).family
+
+private val typeCache = HashMap<AppFont, Typography>()
+
+private fun typographyFor(f: AppFont): Typography = typeCache.getOrPut(f) {
+    val face = typeFaceOf(f)
+    val t = Typography()
+    fun TextStyle.set(weight: FontWeight, size: Int? = null, line: Int? = null) = copy(
+        fontFamily = face.family, fontWeight = weight,
+        fontSize = ((size?.toFloat() ?: fontSize.value) * face.scale).sp,
+        lineHeight = ((line?.toFloat() ?: lineHeight.value) * face.scale * face.leading).sp,
+        letterSpacing = 0.sp,
     )
     Typography(
-        displayLarge = t.displayLarge.plex(FontWeight.Bold), displayMedium = t.displayMedium.plex(FontWeight.Bold), displaySmall = t.displaySmall.plex(FontWeight.Bold),
-        headlineLarge = t.headlineLarge.plex(FontWeight.Bold, 30, 40), headlineMedium = t.headlineMedium.plex(FontWeight.Bold, 26, 36), headlineSmall = t.headlineSmall.plex(FontWeight.Bold, 22, 32),
-        titleLarge = t.titleLarge.plex(FontWeight.Bold, 20, 30), titleMedium = t.titleMedium.plex(FontWeight.Medium, 16, 24), titleSmall = t.titleSmall.plex(FontWeight.Medium, 14, 22),
-        bodyLarge = t.bodyLarge.plex(FontWeight.Normal, 16, 26), bodyMedium = t.bodyMedium.plex(FontWeight.Normal, 14, 22), bodySmall = t.bodySmall.plex(FontWeight.Normal, 12, 19),
-        labelLarge = t.labelLarge.plex(FontWeight.Medium, 14, 20), labelMedium = t.labelMedium.plex(FontWeight.Medium, 12, 18), labelSmall = t.labelSmall.plex(FontWeight.Medium, 11, 16),
+        displayLarge = t.displayLarge.set(FontWeight.Bold), displayMedium = t.displayMedium.set(FontWeight.Bold), displaySmall = t.displaySmall.set(FontWeight.Bold),
+        headlineLarge = t.headlineLarge.set(FontWeight.Bold, 30, 40), headlineMedium = t.headlineMedium.set(FontWeight.Bold, 26, 36), headlineSmall = t.headlineSmall.set(FontWeight.Bold, 22, 32),
+        titleLarge = t.titleLarge.set(FontWeight.Bold, 20, 30), titleMedium = t.titleMedium.set(FontWeight.Medium, 16, 24), titleSmall = t.titleSmall.set(FontWeight.Medium, 14, 22),
+        bodyLarge = t.bodyLarge.set(FontWeight.Normal, 16, 26), bodyMedium = t.bodyMedium.set(FontWeight.Normal, 14, 22), bodySmall = t.bodySmall.set(FontWeight.Normal, 12, 19),
+        labelLarge = t.labelLarge.set(FontWeight.Medium, 14, 20), labelMedium = t.labelMedium.set(FontWeight.Medium, 12, 18), labelSmall = t.labelSmall.set(FontWeight.Medium, 11, 16),
     )
 }
 
@@ -151,7 +184,7 @@ fun PrintRevTheme(prefs: ThemePrefs = ThemePrefs(), content: @Composable () -> U
             isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
         }
     }
-    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = AppType, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = typographyFor(prefs.font), content = content)
 }
 
 /**

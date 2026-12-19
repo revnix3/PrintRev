@@ -1,0 +1,33 @@
+{
+  "id": "brother-dcp-t520w",
+  "name": "Brother DCP-T520W",
+  "match": [
+    "DCP-T520W"
+  ],
+  "status": "reference",
+  "print": {
+    "works": true,
+    "borderless": "all"
+  },
+  "duplex": {
+    "automatic": false,
+    "reloadOrder": "REVERSE",
+    "backRotation": 0,
+    "confirmed": false
+  },
+  "scan": {
+    "protocol": "escl",
+    "works": true
+  },
+  "ink": {
+    "system": "Brother BTD60BK / BT5000",
+    "blackYieldPages": 7500,
+    "colorYieldPages": 5000
+  },
+  "notes": {
+    "en": "Mopria certified with a front cassette tray. Two-sided printing is manual: run the 2-sheet test once to learn the flip.",
+    "ar": "معتمدة من Mopria بدرج سفلي مغلق. الطباعة على الوجهين يدوية: شغّل اختبار الورقتين مرة لتعرف طريقة القلب."
+  },
+  "reports": [],
+  "testedVersion": "0.8.0"
+}

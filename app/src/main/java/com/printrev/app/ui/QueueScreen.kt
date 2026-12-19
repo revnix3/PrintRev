@@ -47,7 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
@@ -57,7 +57,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,10 +107,14 @@ fun QueueScreen(
     }
     val printer = settings.printers.firstOrNull { it.id == (queue.printerId ?: settings.defaultPrinterId) }
 
+    val waitingIds = queue.items.filter { it.status == JobStatus.WAITING }.map { it.id }
     val jobRow: @Composable (QueueItem) -> Unit = { item ->
+        // Order only matters between waiting jobs, so arrows show only where a move is possible.
+        val pos = waitingIds.indexOf(item.id)
         QueueRow(
             item, queue.batchSettings.let { item.settings ?: it }.duplex != DuplexMode.OFF,
-            onUp = { vm.move(item.id, -1) }, onDown = { vm.move(item.id, 1) },
+            onUp = if (pos > 0) ({ vm.move(item.id, -1) }) else null,
+            onDown = if (pos >= 0 && pos < waitingIds.size - 1) ({ vm.move(item.id, 1) }) else null,
             onSettings = { openSettings(item.id) }, onEdit = { openEditor(item.id) }, onRemove = { vm.remove(item.id) },
             onCancel = { vm.cancelItem(item.id) }, onRetry = { vm.retry(item.id) },
             onResume = { fromStart -> vm.resume(item.id, fromStart) },
@@ -191,19 +194,6 @@ fun QueueScreen(
             items(active, key = { it.id }) { item ->
                 Box(Modifier.animateItem()) { jobRow(item) }
             }
-            if (active.isNotEmpty() || progress != null) item {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val waiting = queue.items.count { it.status == JobStatus.WAITING }
-                    if (progress != null) {
-                        OutlinedButton(onClick = { vm.pause() }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) { Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.pause)) }
-                    } else {
-                        Button(onClick = { vm.startPrinting() }, enabled = waiting > 0, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                            Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.print_n, waiting))
-                        }
-                    }
-                    if (queue.paused) AssistChip(onClick = { vm.startPrinting() }, label = { Text(stringResource(R.string.queue_paused)) })
-                }
-            }
             if (completed.isNotEmpty()) {
                 item(key = "completed_header") {
                     CompletedHeader(completed.size, expanded = !settings.completedCollapsed, modifier = Modifier.animateItem(),
@@ -215,12 +205,38 @@ fun QueueScreen(
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) },
-            icon = { Icon(Icons.Filled.Add, null) },
-            text = { Text(stringResource(R.string.add_files)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // The main action lives at the bottom, in thumb reach: print what is waiting, or pause what is printing.
+        val waiting = waitingIds.size
+        androidx.compose.animation.AnimatedVisibility(
+            visible = progress != null || waiting > 0,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 2.dp, shadowElevation = 6.dp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (progress != null) {
+                        Text(stringResource(R.string.printing_now, progress!!.itemName), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        OutlinedButton(onClick = { vm.pause() }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.pause))
+                        }
+                    } else {
+                        if (queue.paused) AssistChip(onClick = { vm.startPrinting() }, label = { Text(stringResource(R.string.queue_paused)) })
+                        Button(onClick = { vm.startPrinting() }, modifier = Modifier.weight(1f).height(52.dp),
+                            shape = MaterialTheme.shapes.large, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(Icons.Filled.Print, null); Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.print_n, waiting), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (noteDialog) {
@@ -248,7 +264,7 @@ fun QueueScreen(
 @Composable
 private fun QueueRow(
     item: QueueItem, duplex: Boolean,
-    onUp: () -> Unit, onDown: () -> Unit, onSettings: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit,
+    onUp: (() -> Unit)?, onDown: (() -> Unit)?, onSettings: () -> Unit, onEdit: () -> Unit, onRemove: () -> Unit,
     onCancel: () -> Unit, onRetry: () -> Unit, onResume: (Boolean) -> Unit, onPassword: () -> Unit, onDuplex: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -275,9 +291,9 @@ private fun QueueRow(
                         color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     item.error?.let { Text(ctx.messageText("err_$it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 }
-                Column {
-                    IconButton(onClick = onUp, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
-                    IconButton(onClick = onDown, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
+                if (onUp != null || onDown != null) Column {
+                    IconButton(onClick = { onUp?.invoke() }, enabled = onUp != null, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
+                    IconButton(onClick = { onDown?.invoke() }, enabled = onDown != null, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
