@@ -564,4 +564,8 @@
     <string name="ink_yellow">أصفر</string>
     <string name="ink_tricolor">ألوان</string>
     <string name="ink_percent">%1$d٪</string>
+    <string name="ink_not_reported">هذه الطابعة لا ترسل نسب الحبر. اضغط الزر بعد ملء الخزانات، وسيقدّر التطبيق الباقي من عدد الصفحات التي تطبعها.</string>
+    <string name="ink_estimate_note">تقدير من %1$d وجه مطبوع منذ آخر تعبئة. تأكد بالنظر إلى الخزانات.</string>
+    <string name="ink_refilled_now">ملأت الخزانات الآن</string>
+    <string name="msg_ink_refilled_saved">تم الحفظ. التقدير يبدأ من خزانات ممتلئة.</string>
 </resources>

@@ -148,6 +148,7 @@ fun QueueScreen(
                     onAdd = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "text/html")) },
                     onScan = openScan,
                     onNote = { noteDialog = true },
+                    inkLeft = rememberInkLeft(vm, printer),
                 )
             }
             if (queue.items.any { it.status == JobStatus.WAITING } && settings.presets.isNotEmpty()) {
@@ -344,6 +345,7 @@ private fun PrinterHero(
     onAdd: () -> Unit,
     onScan: () -> Unit,
     onNote: () -> Unit,
+    inkLeft: com.printrev.core.ink.InkLeft? = null,
 ) {
     val caps = printer?.capabilities
     // One hue, darkening toward the corner: reads like a pool of ink rather than a rainbow.
@@ -372,6 +374,7 @@ private fun PrinterHero(
                 }
                 // Ink at a glance: one small bar per tank, in its own colour.
                 val inks = caps?.markers?.filter { (it.level ?: -1) >= 0 }.orEmpty().take(6)
+                    .ifEmpty { inkLeft?.let { estimatedMarkers(it) }.orEmpty() }
                 if (inks.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.height(40.dp)) {
                     inks.forEach { mk ->
                         val c = mk.color?.split('#')?.getOrNull(1)?.take(6)?.let { hex -> runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrNull() } ?: MaterialTheme.colorScheme.onPrimary

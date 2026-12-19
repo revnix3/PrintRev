@@ -120,6 +120,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
+    /** The user just filled the tanks: the ink estimate starts again from full. */
+    fun markInkRefilled(printerId: String) {
+        c.settings.update { st -> st.copy(printers = st.printers.map { if (it.id == printerId) it.copy(inkRefilledAt = System.currentTimeMillis()) else it }) }
+        say("ink_refilled_saved")
+    }
+
     fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
         // Per-job choices are not part of a printer's profile.
         val clean = s?.copy(copies = 1, pageRange = "", pageSubset = com.printrev.core.model.PageSubset.ALL, reverseOrder = false,

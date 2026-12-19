@@ -566,4 +566,8 @@
     <string name="ink_yellow">Yellow</string>
     <string name="ink_tricolor">Colour</string>
     <string name="ink_percent">%1$d%%</string>
+    <string name="ink_not_reported">This printer does not send ink levels. Tap the button after filling the tanks, and the app will estimate what is left from the pages you print.</string>
+    <string name="ink_estimate_note">Estimate from %1$d sides printed since the last refill. Check the tanks by eye to be sure.</string>
+    <string name="ink_refilled_now">I just filled the tanks</string>
+    <string name="msg_ink_refilled_saved">Saved. The estimate starts from full.</string>
 </resources>

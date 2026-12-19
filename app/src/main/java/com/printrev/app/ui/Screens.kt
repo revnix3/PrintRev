@@ -230,7 +230,9 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
                         Text(stringResource(R.string.printers_scanner_yes, if (sc.protocol == com.printrev.core.model.ScanProtocol.ESCL) "eSCL" else "WSD"),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    caps.markers.filter { (it.level ?: -1) >= 0 }.forEach { mk -> InkBar(mk) }
+                    val reported = caps.markers.filter { (it.level ?: -1) >= 0 }
+                    reported.forEach { mk -> InkBar(mk) }
+                    if (reported.isEmpty()) InkLeftBlock(vm, p)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
                     if (!selected) Button(onClick = { vm.selectPrinter(p.id) }) { Text(stringResource(R.string.printers_use)) }
@@ -317,6 +319,47 @@ private fun ToolRow(icon: ImageVector, title: String, sub: String, tonal: Boolea
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Ink left by the app's own count, for printers that do not send percentages. Null until the user marks a refill. */
+@Composable
+fun rememberInkLeft(vm: AppViewModel, p: SavedPrinter?): com.printrev.core.ink.InkLeft? {
+    val history by vm.history.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    if (p == null) return null
+    return remember(history, p.inkRefilledAt, p.name, settings.inkPrices) {
+        com.printrev.core.ink.InkEstimator.estimate(history, p.name, p.inkRefilledAt, settings.inkPrices)
+    }
+}
+
+/** The four tanks of an estimate as markers, so the same bars can draw them. */
+fun estimatedMarkers(left: com.printrev.core.ink.InkLeft): List<com.printrev.core.model.Marker> {
+    val k = (left.black * 100).toInt(); val c = (left.color * 100).toInt()
+    return listOf(
+        com.printrev.core.model.Marker("Black", "#000000", k, "ink"), com.printrev.core.model.Marker("Cyan", "#00FFFF", c, "ink"),
+        com.printrev.core.model.Marker("Magenta", "#FF00FF", c, "ink"), com.printrev.core.model.Marker("Yellow", "#FFFF00", c, "ink"),
+    )
+}
+
+/**
+ * Many tank printers (the Canon G series among them) keep ink levels to their own panel and send none
+ * over the network. Then the app counts printed sides since the tanks were last filled.
+ */
+@Composable
+private fun InkLeftBlock(vm: AppViewModel, p: SavedPrinter) {
+    val left = rememberInkLeft(vm, p)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (left == null) {
+            Text(stringResource(R.string.ink_not_reported), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            estimatedMarkers(left).forEach { InkBar(it) }
+            Text(stringResource(R.string.ink_estimate_note, left.sidesSince), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.FilledTonalButton(onClick = { vm.markInkRefilled(p.id) }) {
+            Icon(Icons.Outlined.WaterDrop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.ink_refilled_now))
         }
     }
 }

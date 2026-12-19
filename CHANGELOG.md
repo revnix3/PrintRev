@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Naskh, Tajawal. Casual: Lemonada, Marhey. Each card shows the font in its own face.
 - Faint leaves behind the main tabs, tinted with the chosen palette in slightly different shades.
   They can be turned off in Settings.
+- Ink estimate for tank printers that send no levels over the network (the Canon G series among
+  them): tap "I just filled the tanks" on the printer card, and the app counts printed sides against
+  the bottle yields to show what is probably left, on the card and in the queue's top card.
 - Tablets, foldables and landscape get a side navigation rail, and the tabs keep a readable width
   instead of stretching across the screen.
 
