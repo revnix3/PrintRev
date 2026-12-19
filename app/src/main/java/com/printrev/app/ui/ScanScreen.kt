@@ -493,10 +493,10 @@ private fun ActionBar(busy: Boolean, onPrint: () -> Unit, onSavePdf: () -> Unit,
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(CircleShape))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onPrint, enabled = !busy, modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.large) {
-                    Icon(Icons.Filled.Print, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.scan_print))
+                    Icon(Icons.Filled.Print, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.scan_print), maxLines = 1, softWrap = false)
                 }
                 FilledTonalButton(onClick = onSavePdf, enabled = !busy, modifier = Modifier.height(52.dp), shape = MaterialTheme.shapes.large) {
-                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.scan_save_pdf))
+                    Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.scan_save_pdf), maxLines = 1, softWrap = false)
                 }
                 FilledTonalIconButton(onClick = onShare, enabled = !busy, modifier = Modifier.size(52.dp)) { Icon(Icons.Outlined.Share, stringResource(R.string.scan_share)) }
                 Box {

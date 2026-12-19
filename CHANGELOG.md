@@ -27,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   says "borderless: not reported".
 
 ### Fixed
+- A test page now prints on its own; it no longer starts the other files waiting in the queue.
+- The scan screen's Print button no longer breaks its label over two lines.
 - "Share report" on a printer card wrapped to one letter per line on narrow phones.
 - Printer database: DCP-T520W has its own entry with manual two-sided printing (it was merged with
   the T720DW, which turns paper automatically).

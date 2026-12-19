@@ -222,7 +222,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             settings = settings ?: PrintSettings(media = PaperSizes.A4, mediaType = MediaTypes.PLAIN, scaleMode = com.printrev.core.model.ScaleMode.ACTUAL_SIZE),
             addedAt = System.currentTimeMillis())
         c.queue.update { it.copy(items = it.items + item) }
-        PrintWorker.startQueue(getApplication())
+        PrintWorker.startOne(getApplication(), item.id)
     }
 
     /** Queues [pages] sheets of a writing/drawing template, printed at actual size so the spacing is exact. */

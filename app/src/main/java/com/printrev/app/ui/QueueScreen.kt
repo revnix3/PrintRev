@@ -123,7 +123,7 @@ fun QueueScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 var menu by remember { mutableStateOf(false) }
                 TabHeader(stringResource(R.string.queue_title), edge = 4.dp) {
@@ -221,9 +221,9 @@ fun QueueScreen(
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (progress != null) {
-                        Text(stringResource(R.string.printing_now, progress!!.itemName), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                        OutlinedButton(onClick = { vm.pause() }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                        // The progress card above already names the file; the bar only offers the action.
+                        OutlinedButton(onClick = { vm.pause() }, modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.large,
+                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                             Icon(Icons.Filled.Pause, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.pause))
                         }
                     } else {

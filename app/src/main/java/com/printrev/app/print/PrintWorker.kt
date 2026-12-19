@@ -68,7 +68,9 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         while (true) {
             val q = c.queue.value
             if (q.paused) return
-            val item = q.items.firstOrNull { it.status == JobStatus.WAITING } ?: return
+            // A test page sent on its own prints alone; the user's other waiting files stay waiting.
+            val only = inputData.getString(KEY_ONLY)
+            val item = q.items.firstOrNull { it.status == JobStatus.WAITING && (only == null || it.id == only) } ?: return
             val settings = c.engine.effectiveSettings(item)
             if (settings.duplex != DuplexMode.OFF) {
                 setStatus(item.id) { it.copy(status = JobStatus.NEEDS_USER, error = "use_duplex_wizard") }
@@ -223,6 +225,7 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
 
     companion object {
         const val KEY_MODE = "mode"
+        const val KEY_ONLY = "only"
         const val MODE_QUEUE = "queue"
         const val MODE_DUPLEX = "duplex"
         const val WORK_NAME = "printrev_print"
@@ -233,11 +236,13 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val progress: StateFlow<Progress?> get() = _progress
 
         fun startQueue(context: Context) = enqueue(context, MODE_QUEUE, ExistingWorkPolicy.KEEP)
+        /** Prints one queue item and stops; if the queue is already running, the item simply joins it. */
+        fun startOne(context: Context, itemId: String) = enqueue(context, MODE_QUEUE, ExistingWorkPolicy.KEEP, itemId)
         fun startDuplexPass(context: Context) = enqueue(context, MODE_DUPLEX, ExistingWorkPolicy.KEEP)
         fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
 
-        private fun enqueue(context: Context, mode: String, policy: ExistingWorkPolicy) {
-            val req = OneTimeWorkRequestBuilder<PrintWorker>().setInputData(workDataOf(KEY_MODE to mode)).build()
+        private fun enqueue(context: Context, mode: String, policy: ExistingWorkPolicy, only: String? = null) {
+            val req = OneTimeWorkRequestBuilder<PrintWorker>().setInputData(workDataOf(KEY_MODE to mode, KEY_ONLY to only)).build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, req)
         }
         fun workInfo(context: Context) = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME)
