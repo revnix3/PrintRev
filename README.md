@@ -19,10 +19,10 @@ Made for the Canon PIXMA G3410, and works with most Wi-Fi and USB OTG printers t
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="19%" alt="Print queue">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="19%" alt="Print settings">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="19%" alt="Colour calibration">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="19%" alt="Editor">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="19%" alt="Dark theme">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.jpg" width="19%" alt="Tools">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9.jpg" width="19%" alt="Ink tanks">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.jpg" width="19%" alt="Template pages">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="19%" alt="Arabic, dark theme">
 </p>
 
 ## About
@@ -50,32 +50,39 @@ leaves your network. It started as a tool for one Canon G3410 and grew into a fu
   front and back on one page, plus manual drag-and-pinch placement on the sheet.
 - Two-sided printing by hand, with a wizard, a 2-sheet calibration test, jam recovery, and an animated flip guide.
 - Settings per printer, a numbered page picker, pause between sheets, print statistics, nozzle check with
-  idle-days reminder, ink cost estimate, and full JSON settings backup & restore.
+  idle-days reminder, cost of one sheet from your ink and paper prices, and full JSON settings backup & restore.
+- Ink tanks for printers that report no levels (like the Canon G series): read each tank from one or more
+  photos, log refills per tank, and every job subtracts the ink measured from its own pages.
 
 **Editing and colour**
-- A light editor before printing: crop, turn, light and colour, text and drawing.
+- An editor before printing: crop and straighten, light, shadows and highlights, colour, sharpen, paper
+  filters, text in three faces, pen, highlighter, arrows and shapes, with undo, redo and hold-to-compare.
 - Three ways to calibrate colour per paper type:
   1. **Camera calibration**: print the 24-patch target, photograph it in daylight (room light and shadows
      are cancelled from the paper-white gutters, no closed libraries), and auto-solve via CIEDE2000.
   2. **Calibration chart**: primary and 21-step brightness ramps, skin tones and your own photo, with live before/after sliders.
   3. **Guided ring-around**: pick the best of nine variations across three rounds.
 - Ten true-scale template pages: lined, checklist, weekly planner, Cornell notes, graph, dots, isometric,
-  handwriting staves, music staves and a millimetre ruler frame.
+  handwriting staves, music staves and a millimetre ruler frame. Each kind keeps its own line colour,
+  weight and pattern, with an optional title, note, page numbers, logo and signature.
 
 **Scanning**
 - Scans from the printer's glass over **eSCL (AirScan)** or **WSD (WS-Scan)**, whichever the printer answers.
 - Scan documents with the camera: finds page edges on the phone (zero Google/proprietary libraries),
   lets you adjust corners, straightens perspective and cleans the paper for printing.
+- Filters for every scanned page: original, clean paper, vivid, grey, black and white.
 - Reorder and rotate pages, add gallery photos, export one PDF or JPEGs, print a copy, or auto-save every
   scan into a folder synced by Nextcloud or Syncthing.
 
 **Look and feel**
 - Arabic and English, laid out right-to-left in Arabic with IBM Plex Sans Arabic.
-- Light, dark and pure black OLED themes, five palettes, Material You colours on Android 12+, three corner styles.
+- Light, dark and pure black OLED themes, five palettes that tint the whole app, Material You colours on Android 12+,
+  three corner styles, and a faint feather, dandelion or leaf drawing behind the tabs.
+- Five fonts covering Arabic and Latin (Plex, Naskh, Tajawal, Lemonada, Marhey), and a side rail on tablets.
 
 ## Download
 
-Get the signed APK from the [releases page](https://github.com/weebos2/printrev/releases) (Android 8.0+, ~2.6 MB).
+Get the signed APK from the [releases page](https://github.com/weebos2/printrev/releases) (Android 8.0+, ~3.2 MB).
 Store metadata and reproducible unsigned builds are ready for **IzzyOnDroid** and **F-Droid**
 (see [docs/fdroid/com.printrev.app.yml](docs/fdroid/com.printrev.app.yml) and [docs/RELEASING_ar.md](docs/RELEASING_ar.md)).
 
