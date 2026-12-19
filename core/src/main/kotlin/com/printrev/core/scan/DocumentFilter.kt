@@ -15,6 +15,8 @@ enum class DocFilter {
     GRAY,
     /** Clean black text on white: least ink, best for copies of text. */
     BW,
+    /** As [DOCUMENT] with livelier colour: charts, highlighter, coloured handouts. */
+    MAGIC,
 }
 
 /**
@@ -92,6 +94,11 @@ object DocumentFilter {
                     DocFilter.DOCUMENT -> { r = levels(r); g = levels(g); b = levels(b) }
                     DocFilter.GRAY -> { val v = levels((r * 299 + g * 587 + b * 114) / 1000); r = v; g = v; b = v }
                     DocFilter.BW -> { val v = blackWhite((r * 299 + g * 587 + b * 114) / 1000); r = v; g = v; b = v }
+                    DocFilter.MAGIC -> {
+                        r = levels(r); g = levels(g); b = levels(b)
+                        val l = (r * 299 + g * 587 + b * 114) / 1000
+                        r = (l + (r - l) * 3 / 2).coerceIn(0, 255); g = (l + (g - l) * 3 / 2).coerceIn(0, 255); b = (l + (b - l) * 3 / 2).coerceIn(0, 255)
+                    }
                     DocFilter.ORIGINAL -> {}
                 }
                 pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b

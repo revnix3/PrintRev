@@ -140,6 +140,12 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** One filter for every page of the stack, and for the pages still to come. */
+    fun setFilter(f: com.printrev.core.scan.DocFilter) {
+        c.scans.update { st -> st.copy(filter = f, pages = st.pages.map { it.copy(filter = f) }) }
+        autoSavePdf()
+    }
+
     fun rotate(id: String) {
         c.scans.update { st -> st.copy(pages = st.pages.map { if (it.id == id) it.copy(rotation = (it.rotation + 90) % 360) else it }) }
         autoSavePdf()
@@ -171,7 +177,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- adding pages and auto-save ----------------
 
     private suspend fun addPage(page: ScanPage) {
-        val st = c.scans.update { st -> st.copy(pages = st.pages + page.copy(side = nextSideFor(st))) }
+        val st = c.scans.update { st -> st.copy(pages = st.pages + page.copy(side = nextSideFor(st), filter = st.filter)) }
         val cfg = c.settings.value.scanAutoSave
         if (!cfg.enabled) return
         try {

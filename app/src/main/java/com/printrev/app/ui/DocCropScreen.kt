@@ -153,11 +153,12 @@ fun DocCropDialog(
 }
 
 @Composable
-private fun filterLabel(f: DocFilter): String = stringResource(when (f) {
+internal fun filterLabel(f: DocFilter): String = stringResource(when (f) {
     DocFilter.ORIGINAL -> R.string.doc_f_original
     DocFilter.DOCUMENT -> R.string.doc_f_document
     DocFilter.GRAY -> R.string.doc_f_gray
     DocFilter.BW -> R.string.doc_f_bw
+    DocFilter.MAGIC -> R.string.doc_f_magic
 })
 
 /** The photo with the page outline and four round handles that follow the finger. */

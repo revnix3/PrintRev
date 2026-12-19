@@ -222,6 +222,15 @@ fun ScanScreen(app: AppViewModel, vm: ScanViewModel, modifier: Modifier, openDup
                 }
             }
             if (stack.pages.isEmpty()) item { Note(stringResource(R.string.scan_pages_empty)) }
+            if (stack.pages.isNotEmpty()) item(key = "filters") {
+                // Filters apply to every page and to the next scans; the scanned files stay untouched underneath.
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.printrev.core.scan.DocFilter.entries.forEach { f ->
+                        androidx.compose.material3.FilterChip(selected = stack.filter == f, onClick = { vm.setFilter(f) },
+                            label = { Text(filterLabel(f)) })
+                    }
+                }
+            }
             items(stack.pages.chunked(3), key = { row -> row.first().id }) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { p ->
@@ -447,7 +456,7 @@ private fun PageTile(
     p: ScanPage, number: Int, canEarlier: Boolean, canLater: Boolean, modifier: Modifier,
     onOpen: () -> Unit, onRotate: () -> Unit, onEarlier: () -> Unit, onLater: () -> Unit, onDelete: () -> Unit,
 ) {
-    val thumb by produceState<ImageBitmap?>(null, p.path, p.rotation) {
+    val thumb by produceState<ImageBitmap?>(null, p.path, p.rotation, p.filter) {
         value = withContext(Dispatchers.IO) { try { ScanImages.thumbnail(p, 360)?.asImageBitmap() } catch (_: Throwable) { null } }
     }
     var menu by remember { mutableStateOf(false) }
@@ -593,7 +602,7 @@ private fun QuickCopyDialog(onDismiss: () -> Unit, onCopy: (Int, Boolean) -> Uni
 
 @Composable
 private fun PagePreview(p: ScanPage, number: Int, onClose: () -> Unit) {
-    val img by produceState<ImageBitmap?>(null, p.path, p.rotation) {
+    val img by produceState<ImageBitmap?>(null, p.path, p.rotation, p.filter) {
         value = withContext(Dispatchers.IO) { try { ScanImages.thumbnail(p, 2000)?.asImageBitmap() } catch (_: Throwable) { null } }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -625,4 +625,5 @@
     <string name="tanks_found_level">%1$s: %2$d%%</string>
     <string name="tanks_keep_this">Keep %1$s %2$d%%</string>
     <string name="tanks_save_n">Save (%1$d)</string>
+    <string name="doc_f_magic">Vivid</string>
 </resources>

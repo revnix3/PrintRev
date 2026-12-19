@@ -67,6 +67,8 @@ data class ScanPage(
     val side: String? = null,
     val source: String = "scanner",
     val addedAt: Long = 0,
+    /** Clean-up applied when the page is shown, saved or printed; the stored file stays as scanned. */
+    val filter: com.printrev.core.scan.DocFilter = com.printrev.core.scan.DocFilter.ORIGINAL,
 )
 
 @Serializable
@@ -77,4 +79,6 @@ data class ScanStack(
     val twoSidedOriginal: Boolean = false,
     /** Auto-save: the file this stack is saved to in the chosen folder (a document URI), once the first page arrived. */
     val autoSaveDocUri: String? = null,
+    /** Filter for the whole stack; new pages take it too. */
+    val filter: com.printrev.core.scan.DocFilter = com.printrev.core.scan.DocFilter.ORIGINAL,
 )

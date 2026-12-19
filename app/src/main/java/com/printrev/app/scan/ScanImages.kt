@@ -57,9 +57,12 @@ object ScanImages {
     /** The page as JPEG bytes with its rotation applied (the original file is returned untouched when not rotated). */
     fun pageJpeg(page: ScanPage): ByteArray {
         val bytes = File(page.path).readBytes()
-        if (page.rotation % 360 == 0) return bytes
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return bytes
-        return encode(rotate(bmp, page.rotation), 92)
+        val filtered = page.filter != com.printrev.core.scan.DocFilter.ORIGINAL
+        if (page.rotation % 360 == 0 && !filtered) return bytes
+        val bmp = if (filtered) runCatching { decodeMutable(bytes) }.getOrNull() ?: return bytes
+            else BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return bytes
+        if (filtered) DocScan.applyFilter(bmp, page.filter)
+        return encode(if (page.rotation % 360 == 0) bmp else rotate(bmp, page.rotation), 92)
     }
 
     /** Writes the pages as one PDF, each page at its real paper size. */
@@ -73,7 +76,8 @@ object ScanImages {
         BitmapFactory.decodeFile(page.path, opts)
         var sample = 1
         while (max(opts.outWidth, opts.outHeight) / (sample * 2) >= maxSide) sample *= 2
-        val bmp = BitmapFactory.decodeFile(page.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val bmp = BitmapFactory.decodeFile(page.path, BitmapFactory.Options().apply { inSampleSize = sample; inMutable = true }) ?: return null
+        if (page.filter != com.printrev.core.scan.DocFilter.ORIGINAL) DocScan.applyFilter(bmp, page.filter)
         return if (page.rotation % 360 == 0) bmp else rotate(bmp, page.rotation)
     }
 
