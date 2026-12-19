@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
+### Added
+- Ink tanks page (Tools > Colour > Ink tanks): photograph the tanks, in one photo or several, mark
+  each tank with a box and the app reads its level. Readings, refills and hand-set levels are kept
+  per tank, and each printed job takes off what it really used, measured from its pages (colour or
+  black, one or two sides). Levels sent by the printer's own sensors are shown when it reports them.
+- Cost of one sheet from the ink bottle prices and the price of a ream of paper (Settings > Cost).
+- Scanner filters for every page of a scan: original, clean paper, vivid, grey, black and white.
+- Editor: straighten slider with grid, shadows and highlights, sharpen, vignette, the scanner's
+  paper filters, highlighter, line, arrow, box and circle, three text faces with bold and a label
+  behind, redo, and press-and-hold to compare with the original.
+- Ready-made pages: line colour, weight (thin, normal, bold) and pattern (solid, dashed, dotted)
+  for each kind, a title at the top, a note and page numbers at the bottom, a logo and a signature.
+  Each kind remembers its own look.
+- "What's new" sheet on the first start after an update, shown once.
+- Background motif follows the palette: crow feathers, dandelions or leaves (can be fixed by hand).
+
+### Changed
+- The chosen palette now tints the whole app (background, cards and bars), lightly, not only the
+  swatches.
+- Tools are grouped into square tiles (two-sided, colour and ink, pages) that open in place.
+- Settings are split into tabs: Look, Printing, Cost, Scanning, General.
+- Test pages added from Tools print on their own and no longer start the rest of the queue.
+
+
 ## [0.8.1] - 2026-12-19
 
 ### Added

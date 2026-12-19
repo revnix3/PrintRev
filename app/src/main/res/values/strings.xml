@@ -577,7 +577,14 @@
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_ok">Got it</string>
     <string-array name="whats_new_items">
-        <item>TODO</item>
+        <item>The whole app now takes a light tint of your colour, and the backdrop switches by itself between crow feathers, dandelions and leaves to suit it.</item>
+        <item>Ink tanks: photograph your tanks (one photo or several) and the app reads each level, then counts what you print against it. Tell it which tank you refilled.</item>
+        <item>Cost of a sheet from your ink and paper prices, for black or colour, one or two sides.</item>
+        <item>Scanner filters: clean paper, vivid, grey, black and white.</item>
+        <item>A stronger editor: straighten, shadows and highlights, sharpen, paper filters, highlighter, arrows and boxes, text styles, redo, and hold to compare.</item>
+        <item>Ready-made pages get their own line colour, weight and pattern, plus a title, a note, page numbers, your logo and your signature.</item>
+        <item>Tools sit in square groups that open in place, and Settings are sorted into tabs.</item>
+        <item>Five fonts, a side rail on tablets, and the Print button in thumb reach.</item>
     </string-array>
     <string name="set_tab_look">Look</string>
     <string name="set_tab_print">Printing</string>
