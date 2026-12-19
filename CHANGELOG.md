@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Built-in PDF reader (Tools > Reader): reopens each file at the page where you stopped, recent files,
   sections from the file's bookmarks (or equal parts) with "save these pages as a PDF", go to page,
   page slider, pinch and double-tap zoom, paper, sepia and night looks, its own brightness.
+  Shelves sort the files by subject; a file whose name matches a shelf gets a one-tap suggestion.
+- Lighter on the phone: the backdrop is painted once instead of on every frame.
 - Language store: Arabic and English basics and ten more languages, downloaded from the project's
   own GitHub release (built by the "Language packs" workflow), and removable again.
 - File tools: open the editor from Tools, merge PDFs and photos, split a PDF by ranges or into single

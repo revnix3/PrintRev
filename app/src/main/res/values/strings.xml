@@ -578,7 +578,7 @@
     <string name="whats_new_ok">Got it</string>
     <string-array name="whats_new_items">
         <item>Translate offline: PDFs, scans, photos or typed text, Arabic ⇄ English and more from the language store. The file keeps its own look: the translation goes in small type under each line, or in place of the text. Copy the original or the translation, and nothing goes to the print queue unless you ask.</item>
-        <item>A built-in PDF reader: it opens each file where you stopped, jumps by its sections and saves any section as its own PDF, with pinch zoom and a sepia or night look with its own brightness.</item>
+        <item>A built-in PDF reader: it opens each file where you stopped, jumps by its sections and saves any section as its own PDF, keeps files on shelves by subject, with pinch zoom and a sepia or night look with its own brightness.</item>
         <item>File tools: open the editor straight from Tools, merge PDFs and photos into one file, split a PDF, and reorder, turn or drop its pages.</item>
         <item>Editor: pinch to resize and turn text, five more fonts, pencil, calligraphy and spray brushes, smoother lines, and an eraser that removes small things from a photo.</item>
         <item>Dark and grey themes: printer names and buttons are easy to read again, and the crow feathers show in the background.</item>
@@ -763,6 +763,14 @@
     <string name="rd_open">Open a PDF</string>
     <string name="rd_recent">Recently read</string>
     <string name="rd_stopped_at">Page %1$d of %2$d</string>
+    <string name="rd_shelf_all">All</string>
+    <string name="rd_shelf_new">New shelf</string>
+    <string name="rd_shelf_hint">e.g. Signals lab, Invoices</string>
+    <string name="rd_shelf_none">Not on a shelf</string>
+    <string name="rd_shelf_empty">Nothing here yet. Use the bookmark next to a file to put it on this shelf.</string>
+    <string name="rd_shelf_delete">Remove this shelf (the files stay)</string>
+    <string name="rd_shelf_move">Put on a shelf</string>
+    <string name="rd_shelf_suggest">Goes with %1$s?</string>
     <string name="rd_intro">A light reader for your PDFs: it opens each file where you stopped, jumps by its sections, and has a sepia and a night look with its own brightness.</string>
     <string name="rd_page_n">Page %1$d</string>
     <string name="rd_sections">Sections</string>

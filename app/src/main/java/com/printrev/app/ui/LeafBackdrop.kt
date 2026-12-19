@@ -1,10 +1,14 @@
 package com.printrev.app.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -156,24 +160,31 @@ fun LeafBackdrop(modifier: Modifier = Modifier, motif: Motif = Motif.LEAVES) {
     // Light pages need a touch more opacity than dark ones to read as the same faint watermark.
     val alpha = if (dark) 0.2f else 0.11f
     val accent = scheme.primary
-    Canvas(modifier) {
-        for (s in Spots) {
-            // shade > 0 moves toward the page colour, < 0 toward the ink: small steps of one hue.
-            val tone = if (s.shade >= 0) lerp(accent, scheme.background, s.shade * 0.5f) else lerp(accent, scheme.onBackground, -s.shade * 0.4f)
-            val fill = tone.copy(alpha = alpha)
-            val vein = lerp(tone, scheme.background, 0.35f).copy(alpha = alpha * 0.9f)
-            val x = (if (rtl) 1f - s.x else s.x) * size.width
-            val y = s.y * size.height
-            val px = s.size * size.width / 2f
-            val ang = if (rtl) -s.angle else s.angle
-            when (motif) {
-                Motif.LEAVES -> drawLeaf(if (s.maple) maple else blade, s.maple, Offset(x, y), px, ang, fill, vein)
-                Motif.FEATHER -> drawStrokes(feather, Offset(x, y), px * (if (s.maple) 1.15f else 0.8f), ang + (if (s.maple) 20f else -10f), fill.copy(alpha = alpha * 1.25f), 0.012f)
-                Motif.DANDELION -> if (s.maple) drawStrokes(dandelion, Offset(x, y), px * 0.85f, ang, fill.copy(alpha = alpha * 1.3f), 0.01f)
-                    else drawStrokes(seed, Offset(x, y), px * 0.45f, ang - 30f, fill.copy(alpha = alpha * 1.3f), 0.022f)
+    // The drawing never moves, so it is painted once into a bitmap the size of the screen and then
+    // only copied; its own layer keeps scrolling lists and ripples from repainting the paths.
+    Spacer(modifier.graphicsLayer { }.drawWithCache {
+        val w = size.width.toInt().coerceAtLeast(1); val h = size.height.toInt().coerceAtLeast(1)
+        val img = ImageBitmap(w, h)
+        CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), size) {
+            for (s in Spots) {
+                // shade > 0 moves toward the page colour, < 0 toward the ink: small steps of one hue.
+                val tone = if (s.shade >= 0) lerp(accent, scheme.background, s.shade * 0.5f) else lerp(accent, scheme.onBackground, -s.shade * 0.4f)
+                val fill = tone.copy(alpha = alpha)
+                val vein = lerp(tone, scheme.background, 0.35f).copy(alpha = alpha * 0.9f)
+                val x = (if (rtl) 1f - s.x else s.x) * size.width
+                val y = s.y * size.height
+                val px = s.size * size.width / 2f
+                val ang = if (rtl) -s.angle else s.angle
+                when (motif) {
+                    Motif.LEAVES -> drawLeaf(if (s.maple) maple else blade, s.maple, Offset(x, y), px, ang, fill, vein)
+                    Motif.FEATHER -> drawStrokes(feather, Offset(x, y), px * (if (s.maple) 1.15f else 0.8f), ang + (if (s.maple) 20f else -10f), fill.copy(alpha = alpha * 1.25f), 0.012f)
+                    Motif.DANDELION -> if (s.maple) drawStrokes(dandelion, Offset(x, y), px * 0.85f, ang, fill.copy(alpha = alpha * 1.3f), 0.01f)
+                        else drawStrokes(seed, Offset(x, y), px * 0.45f, ang - 30f, fill.copy(alpha = alpha * 1.3f), 0.022f)
+                }
             }
         }
-    }
+        onDrawBehind { drawImage(img) }
+    })
 }
 
 private fun DrawScope.drawStrokes(shape: Path, at: Offset, half: Float, angle: Float, color: Color, width: Float) {
