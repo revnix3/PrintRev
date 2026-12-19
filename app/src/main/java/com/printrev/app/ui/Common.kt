@@ -195,7 +195,12 @@ fun PrintRevTheme(prefs: ThemePrefs = ThemePrefs(), content: @Composable () -> U
             isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
         }
     }
-    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = typographyFor(prefs.font), content = content)
+    MaterialTheme(colorScheme = scheme, shapes = shapesFor(prefs.corners), typography = typographyFor(prefs.font)) {
+        // Cards and bars drawn in see-through tints (so the backdrop shows) are not colours the scheme
+        // knows, so Material falls back to the inherited content colour. Make that fallback the theme's
+        // text colour instead of the platform's black, or text vanishes on dark themes.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content)
+    }
 }
 
 /**

@@ -121,8 +121,8 @@ fun motifFor(p: com.printrev.core.model.ThemePalette, choice: com.printrev.core.
     com.printrev.core.model.BackdropMotif.DANDELION -> Motif.DANDELION
     com.printrev.core.model.BackdropMotif.LEAVES -> Motif.LEAVES
     com.printrev.core.model.BackdropMotif.AUTO -> when (p) {
+        // Crow feathers are the app's own mark; the green palette gets dandelion seeds instead.
         com.printrev.core.model.ThemePalette.MOSS -> Motif.DANDELION
-        com.printrev.core.model.ThemePalette.SEPIA -> Motif.LEAVES
         else -> Motif.FEATHER
     }
 }
@@ -137,6 +137,9 @@ private val Spots = listOf(
     LeafSpot(0.06f, 0.94f, 0.55f, 18f, true, 0.20f),
     LeafSpot(0.34f, 1.02f, 0.24f, -40f, false, -0.15f),
     LeafSpot(1.04f, 0.70f, 0.36f, -110f, true, 0.45f),
+    // Two more toward the middle, so the drawing still shows where big cards cover the corners.
+    LeafSpot(0.62f, 0.36f, 0.22f, 140f, false, 0.25f),
+    LeafSpot(0.22f, 0.24f, 0.20f, -70f, false, -0.2f),
 )
 
 @Composable
@@ -150,7 +153,7 @@ fun LeafBackdrop(modifier: Modifier = Modifier, motif: Motif = Motif.LEAVES) {
     val dandelion = remember { dandelionPath() }
     val seed = remember { seedPath() }
     // Light pages need a touch more opacity than dark ones to read as the same faint watermark.
-    val alpha = if (dark) 0.08f else 0.09f
+    val alpha = if (dark) 0.14f else 0.11f
     val accent = scheme.primary
     Canvas(modifier) {
         for (s in Spots) {
