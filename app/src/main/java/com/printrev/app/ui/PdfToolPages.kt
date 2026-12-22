@@ -91,7 +91,7 @@ private fun SourceRow(vm: AppViewModel, src: Source?, types: Array<String>, need
 @Composable
 private fun OneFileTool(
     vm: AppViewModel, title: String, back: () -> Unit, types: Array<String>, suffix: String, enabled: Boolean, offerPrint: Boolean = true, needPages: Boolean = true,
-    write: (Uri, OutputStream) -> Unit, onSaved: () -> Unit = {}, body: @Composable ColumnScope.(Source) -> Unit,
+    write: (Uri, OutputStream) -> Unit, onSaved: () -> Unit = {}, preview: (@Composable ColumnScope.(Source) -> Unit)? = null, body: @Composable ColumnScope.(Source) -> Unit,
 ) {
     val ctx = LocalContext.current
     var src by remember { mutableStateOf<Source?>(null) }
@@ -118,7 +118,7 @@ private fun OneFileTool(
     }
     SubPage(title, back, bottomBar = {
         src?.let { s -> BottomAction(stringResource(R.string.ft_save), enabled, busy) { save.launch(s.name.substringBeforeLast('.') + " ($suffix).pdf") } }
-    }) {
+    }, pinned = src?.let { s -> preview?.let { p -> { p(s) } } }) {
         SourceRow(vm, src, types, needPages) { src = it }
         src?.let { s ->
             body(s)
@@ -140,7 +140,7 @@ internal fun StampPage(vm: AppViewModel, title: String, signing: Boolean, back: 
     }
     var page by remember { mutableIntStateOf(0) }
     OneFileTool(vm, title, back, arrayOf("application/pdf", "image/*"), stringResource(if (signing) R.string.ft_sfx_signed else R.string.ft_sfx_marked), enabled = !stamp.isEmpty,
-        write = { u, out -> PdfTools.stamp(ctx, u, stamp, out) }, onSaved = { if (!signing) vm.updateAppSettings { it.copy(lastStamp = stamp) } }) { src ->
+        write = { u, out -> PdfTools.stamp(ctx, u, stamp, out) }, onSaved = { if (!signing) vm.updateAppSettings { it.copy(lastStamp = stamp) } }, preview = { src ->
         LaunchedEffect(src.uri) { page = if (signing) src.pages - 1 else 0; if (signing && src.pages > 1) stamp = stamp.copy(pages = src.pages.toString()) }
         val at = page.coerceIn(0, src.pages - 1)
         val shot by produceState<Bitmap?>(null, src.uri, at) {
@@ -148,9 +148,8 @@ internal fun StampPage(vm: AppViewModel, title: String, signing: Boolean, back: 
         }
         val size by produceState(210f to 297f, src.uri, at) { value = withContext(Dispatchers.IO) { PdfTools.pageSizeMm(ctx, src.uri, at) } ?: shot?.let { if (it.width > it.height) 297f to 210f else null } ?: (210f to 297f) }
         val covered = stamp.pages.isBlank() || parseRanges(stamp.pages, src.pages)?.any { at in it } == true
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            StampPreview(shot, size.first, size.second, if (covered) stamp else Stamp(), Modifier.heightIn(max = 380.dp)) { dx, dy -> stamp = stamp.copy(offsetXmm = stamp.offsetXmm + dx, offsetYmm = stamp.offsetYmm + dy) }
-        }
+        val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.38f).dp
+        StampPreview(shot, size.first, size.second, if (covered) stamp else Stamp(), Modifier.heightIn(max = tall)) { dx, dy -> stamp = stamp.copy(offsetXmm = stamp.offsetXmm + dx, offsetYmm = stamp.offsetYmm + dy) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (src.pages > 1) {
                 IconButton({ page = at - 1 }, enabled = at > 0) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, stringResource(R.string.move_up)) }
@@ -160,6 +159,7 @@ internal fun StampPage(vm: AppViewModel, title: String, signing: Boolean, back: 
             }
             Text(stringResource(R.string.wm_drag), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }) {
         StampControls(vm, stamp, forFile = true) { stamp = it }
     }
 }

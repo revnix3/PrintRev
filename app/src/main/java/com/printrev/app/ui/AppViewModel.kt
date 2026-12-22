@@ -258,8 +258,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Adds files from the picker or the share sheet. Shared files are copied so they stay readable. */
-    fun addUris(uris: List<Uri>, copy: Boolean) {
+    /** Adds files from the picker or the share sheet. Shared files are copied so they stay readable. [done] is said once they are in. */
+    fun addUris(uris: List<Uri>, copy: Boolean, done: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val added = mutableListOf<QueueItem>()
@@ -279,7 +279,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.Main) { say("err_cannot_open", name) }
                 }
             }
-            if (added.isNotEmpty()) c.queue.update { it.copy(items = it.items + added) }
+            if (added.isNotEmpty()) {
+                c.queue.update { it.copy(items = it.items + added) }
+                if (done != null) withContext(Dispatchers.Main) { say(done) }
+            }
         }
     }
 

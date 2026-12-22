@@ -577,11 +577,12 @@
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_ok">Got it</string>
     <string-array name="whats_new_items">
-        <item>Translate offline: PDFs, scans, photos or typed text, Arabic ⇄ English and more from the language store. The file keeps its own look: the translation goes in small type under each line, or in place of the text. Copy the original or the translation, and nothing goes to the print queue unless you ask.</item>
-        <item>A built-in PDF reader: it opens each file where you stopped, jumps by its sections and saves any section as its own PDF, keeps files on shelves by subject, with pinch zoom and a sepia or night look with its own brightness.</item>
-        <item>File tools: open the editor straight from Tools, merge PDFs and photos into one file, split a PDF, and reorder, turn or drop its pages.</item>
-        <item>Editor: pinch to resize and turn text, five more fonts, pencil, calligraphy and spray brushes, smoother lines, and an eraser that removes small things from a photo.</item>
-        <item>Dark and grey themes: printer names and buttons are easy to read again, and the crow feathers show in the background.</item>
+        <item>Translation: new, more accurate language packs; each line\'s translation sits right under it at the same width, in one even size, with no empty pages. Download the accurate pack in the language store.</item>
+        <item>Reader library: remove files, move them to any shelf by hand, pick several at once, rename, search, and undo a removal.</item>
+        <item>Watermark: words or a logo, nine places or repeated, dragged by hand, with size, angle, strength, colour, font and pages. Sign a file the same way.</item>
+        <item>More file tools: page numbers, make a PDF smaller, PDF to images, lock and unlock with a password.</item>
+        <item>Ready-made pages: signature size, place, ink colour, line, name, title and date; logo size too.</item>
+        <item>Ink tanks count the paper type, sheet size and print quality, and learn from your readings.</item>
     </string-array>
     <string name="set_tab_look">Look</string>
     <string name="set_tab_print">Printing</string>
@@ -623,7 +624,7 @@
     <string name="tanks_photo_sub">Photograph the tank windows straight on, in good light. Tanks that sit apart can each have their own photo.</string>
     <string name="tanks_take_photo">Take photo</string>
     <string name="tanks_pick_photo">From gallery</string>
-    <string name="tanks_how_counted">After each reading the app subtracts what every job used, measured from its own pages: photos and dark pages count for more than text, and greyscale uses black only.</string>
+    <string name="tanks_how_counted">After each reading the app subtracts what every job used, measured from its own pages: how dark they are, the sheet size, the paper type and the print quality. Photo paper and high quality use much more. Each new reading corrects the count for your printer.</string>
     <string name="tanks_measure_title">Measure the tanks</string>
     <string name="tanks_measure_hint">Pick the tank, then drag the box so its top and bottom sit on that tank\'s upper and lower limit lines. Drag the corner dot to resize, and the dashed line if the surface is off.</string>
     <string name="tanks_found_level">%1$s: %2$d%%</string>

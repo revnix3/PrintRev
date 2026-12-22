@@ -134,7 +134,7 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { tv.output?.let(openReader) }, enabled = tv.output != null, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_open)) }
                         OutlinedButton(onClick = { save.launch(tv.outputName()) }, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_save_pdf)) }
-                        OutlinedButton(onClick = { tv.output?.let { vm.addUris(listOf(it), copy = true); vm.notify(UiMessage("tr_queued", null)) } },
+                        OutlinedButton(onClick = { tv.output?.let { vm.addUris(listOf(it), copy = true, done = "tr_queued") } },
                             enabled = tv.output != null, modifier = Modifier.weight(1f).height(52.dp)) { Text(stringResource(R.string.tr_print)) }
                     }
                 } else if (busy) {

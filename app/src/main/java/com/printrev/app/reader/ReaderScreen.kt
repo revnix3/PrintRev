@@ -203,7 +203,7 @@ private fun ReaderView(vm: AppViewModel, uri: Uri, onClose: () -> Unit, openTran
         ) {
             itemsIndexed(d.ratios) { i, r ->
                 // Sharper drawing when zoomed in, up to twice the screen width.
-                val w = ((widthPx.coerceAtLeast(400)) * (if (zoom > 1.5f) 2f else 1f)).toInt()
+                val w = ((widthPx.coerceAtLeast(400)) * (if (zoom > 2.6f) 3f else if (zoom > 1.4f) 2f else 1f)).toInt().coerceAtMost(3000)
                 val bmp by produceState<Bitmap?>(null, i, w) { value = d.render(i, w) }
                 Box(Modifier.fillMaxWidth().aspectRatio(r).background(Color.White)) {
                     bmp?.let { Image(it.asImageBitmap(), stringResource(R.string.rd_page_n, i + 1), Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, colorFilter = filter) }
@@ -231,7 +231,7 @@ private fun ReaderView(vm: AppViewModel, uri: Uri, onClose: () -> Unit, openTran
                         onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { v -> scope.launch { list.scrollToItem(v.toInt()) } }; drag = null },
                         modifier = Modifier.weight(1f))
                     else Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { vm.addUris(listOf(uri), copy = true); vm.notify(com.printrev.app.ui.UiMessage("tr_queued", null)) }) {
+                    IconButton(onClick = { vm.addUris(listOf(uri), copy = true, done = "tr_queued") }) {
                         Icon(Icons.Outlined.Print, stringResource(R.string.rd_print))
                     }
                 }

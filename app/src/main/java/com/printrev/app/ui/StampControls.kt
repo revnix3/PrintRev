@@ -189,7 +189,7 @@ private fun SpotGrid(spot: StampSpot, onPick: (StampSpot) -> Unit) {
 internal fun StampPreview(page: Bitmap?, pageWmm: Float, pageHmm: Float, s: Stamp, modifier: Modifier = Modifier, onMove: (Float, Float) -> Unit) {
     val move by rememberUpdatedState(onMove)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(modifier.aspectRatio(pageWmm / pageHmm).shadow(4.dp, MaterialTheme.shapes.extraSmall).background(Color.White).clipToBounds()) {
+        Box(modifier.aspectRatio(pageWmm / pageHmm, matchHeightConstraintsFirst = pageHmm >= pageWmm).shadow(4.dp, MaterialTheme.shapes.extraSmall).background(Color.White).clipToBounds()) {
             page?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
             Canvas(Modifier.fillMaxSize().pointerInput(pageWmm) { detectDragGestures { ch, d -> ch.consume(); val k = pageWmm / size.width; move(d.x * k, d.y * k) } }) {
                 drawIntoCanvas { StampPainter.draw(it.nativeCanvas, size.width, size.height, size.width / pageWmm, s) }

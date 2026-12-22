@@ -253,7 +253,7 @@ internal fun Library(vm: AppViewModel, onClose: () -> Unit, open: (Uri) -> Unit,
                     onToggle = { selected = if (d.uri in selected) selected - d.uri else selected + d.uri },
                     onMove = { moving = setOf(d.uri) }, onMoveTo = { moveTo(setOf(d.uri), it) },
                     onRename = { naming = Naming.RenameFile(d) },
-                    onPrint = { vm.addUris(listOf(Uri.parse(d.uri)), copy = true); vm.notify(UiMessage("tr_queued", null)) },
+                    onPrint = { vm.addUris(listOf(Uri.parse(d.uri)), copy = true, done = "tr_queued") },
                     onTranslate = { openTranslate(Uri.parse(d.uri)) },
                     onRemove = { remove(setOf(d.uri)) },
                     modifier = Modifier.animateItem())

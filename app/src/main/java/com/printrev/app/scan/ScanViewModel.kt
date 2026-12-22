@@ -21,6 +21,7 @@ import com.printrev.scan.Scanners
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -126,8 +127,10 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     /** Adds photos (camera or gallery) to the stack, for when the scanner can't be reached or for loose pages. */
     fun importImages(uris: List<Uri>, source: String) {
         if (uris.isEmpty()) return
-        _work.value = ScanWork.IMPORTING
         viewModelScope.launch {
+            // A scan or a save may still be running; the photos wait for it instead of hiding its progress.
+            _work.first { it == null }
+            _work.value = ScanWork.IMPORTING
             var failed = 0
             for (u in uris) {
                 try {
@@ -219,8 +222,9 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A photo from the camera: find the page and open the corner editor. */
     fun startDocCapture(uri: Uri) {
-        _work.value = ScanWork.IMPORTING
         viewModelScope.launch {
+            _work.first { it == null }
+            _work.value = ScanWork.IMPORTING
             try {
                 _capture.value = withContext(Dispatchers.Default) { DocScan.capture(getApplication(), uri) }
             } catch (e: Throwable) {

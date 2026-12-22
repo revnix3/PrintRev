@@ -8,7 +8,7 @@
 
 Made for the Canon PIXMA G3410, and works with most Wi-Fi and USB OTG printers that speak IPP Everywhere or Mopria.
 
-[![Release](https://img.shields.io/github/v/release/weebos2/printrev?include_prereleases&label=release&color=C8102E)](https://github.com/weebos2/printrev/releases)
+[![Release](https://img.shields.io/github/v/release/weebos2/printrev?include_prereleases&label=release&color=C8102E)](https://github.com/revnix3/PrintRev/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-111114)](LICENSE)
 ![Android 8.0+](https://img.shields.io/badge/android-8.0%2B-3DDC84?logo=android&logoColor=white)
 [![Build](https://github.com/weebos2/printrev/actions/workflows/build.yml/badge.svg)](https://github.com/weebos2/printrev/actions/workflows/build.yml)
@@ -52,7 +52,8 @@ leaves your network. It started as a tool for one Canon G3410 and grew into a fu
 - Settings per printer, a numbered page picker, pause between sheets, print statistics, nozzle check with
   idle-days reminder, cost of one sheet from your ink and paper prices, and full JSON settings backup & restore.
 - Ink tanks for printers that report no levels (like the Canon G series): read each tank from one or more
-  photos, log refills per tank, and every job subtracts the ink measured from its own pages.
+  photos, log refills per tank, and every job subtracts the ink measured from its own pages, by paper type,
+  sheet size and quality.
 
 **Editing and colour**
 - An editor before printing: crop and straighten, light, shadows and highlights, colour, sharpen, paper
@@ -64,7 +65,16 @@ leaves your network. It started as a tool for one Canon G3410 and grew into a fu
   3. **Guided ring-around**: pick the best of nine variations across three rounds.
 - Ten true-scale template pages: lined, checklist, weekly planner, Cornell notes, graph, dots, isometric,
   handwriting staves, music staves and a millimetre ruler frame. Each kind keeps its own line colour,
-  weight and pattern, with an optional title, note, page numbers, logo and signature.
+  weight and pattern, with an optional title, note, page numbers, logo and a signature block (size, place,
+  ink colour, name, title and date).
+
+**Files and reading**
+- A built-in PDF reader that reopens each file where you stopped, with sections, shelves you sort yourself,
+  search, and a sepia or night look.
+- Offline translation of PDFs, scans, photos and typed text. The page keeps its look: each line's translation
+  sits right under it at the same width, or takes its place. Language packs download from this project's releases.
+- File tools that never touch the original: watermark (words or a logo, placed by hand or repeated), sign, page
+  numbers, merge, split, reorder, make smaller, PDF to images, add or remove a password.
 
 **Scanning**
 - Scans from the printer's glass over **eSCL (AirScan)** or **WSD (WS-Scan)**, whichever the printer answers.
@@ -82,7 +92,7 @@ leaves your network. It started as a tool for one Canon G3410 and grew into a fu
 
 ## Download
 
-Get the signed APK from the [releases page](https://github.com/weebos2/printrev/releases) (Android 8.0+, ~3.2 MB).
+Get the signed APK from the [releases page](https://github.com/revnix3/PrintRev/releases) (Android 8.0+, about 19 MB for most phones: pick `arm64-v8a`).
 Store metadata and reproducible unsigned builds are ready for **IzzyOnDroid** and **F-Droid**
 (see [docs/fdroid/com.printrev.app.yml](docs/fdroid/com.printrev.app.yml) and [docs/RELEASING_ar.md](docs/RELEASING_ar.md)).
 
@@ -156,6 +166,9 @@ Bug reports, printer reports, translations and pull requests are all welcome. Re
 
 - [jipp](https://github.com/HPInc/jipp) by HP Inc., MIT licence
 - [IBM Plex Sans Arabic](https://github.com/IBM/plex), SIL Open Font Licence
+- [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) and [ONNX Runtime](https://github.com/microsoft/onnxruntime), Apache 2.0 and MIT
+- Translation models: [quickmt](https://huggingface.co/quickmt) and [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) (University of Helsinki), CC BY 4.0
+- Text reader models: [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), Apache 2.0
 - Jetpack Compose and the AndroidX libraries, Apache 2.0
 
 ## Licence

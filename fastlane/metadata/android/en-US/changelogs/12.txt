@@ -1,0 +1,6 @@
+• More accurate translation packs; translation fits right under each line, no empty pages
+• Reader library: remove, move to shelves, multi-select, search, undo
+• Watermark and signing for PDFs and photos, with full control
+• Page numbers, smaller PDFs, PDF to images, password lock
+• Signature details on ready-made pages
+• Ink tanks count paper type, size and quality

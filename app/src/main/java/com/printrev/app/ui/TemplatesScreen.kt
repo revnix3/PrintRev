@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
@@ -157,18 +158,16 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
                 Text(stringResource(R.string.tpl_add) + " · " + templateName(kind) + " × " + pages)
             }
         }
-    }) {
-        // Large preview of the chosen page.
+    }, pinned = {
         val big by templateBitmap(kind, paper, spacing, rtl, 900, style, logo, sign)
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Crossfade(big, label = "tpl") { b ->
-                Box(Modifier.fillMaxWidth(0.5f).aspectRatio((paper.widthMm / paper.heightMm).toFloat())
-                    .shadow(6.dp, MaterialTheme.shapes.extraSmall).background(androidx.compose.ui.graphics.Color.White)) {
-                    if (b != null) Image(b.asImageBitmap(), templateName(kind), Modifier.fillMaxWidth())
-                }
+        val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).dp
+        Crossfade(big, label = "tpl") { b ->
+            Box(Modifier.heightIn(max = tall).aspectRatio((paper.widthMm / paper.heightMm).toFloat(), matchHeightConstraintsFirst = true)
+                .shadow(6.dp, MaterialTheme.shapes.extraSmall).background(androidx.compose.ui.graphics.Color.White)) {
+                if (b != null) Image(b.asImageBitmap(), templateName(kind), Modifier.fillMaxWidth())
             }
         }
-
+    }) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(Templates.all) { k ->
                 val ks = settings.templateStyles[k] ?: TemplateStyle()

@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+### Added
+- Accurate language packs built from the quickmt models (Arabic, French, German, Spanish, Italian,
+  Turkish, Russian, Chinese, Persian and Urdu, each to and from English). The light packs stay for
+  phones with little space.
+- Reader library: covers, remove, move to a shelf by hand, pick several files, rename, search, undo.
+- Watermark for PDFs and photos (Tools > Files): words or a logo, nine places or repeated, drag to
+  move, size, angle, strength, colour, font, behind the text, chosen pages. The print settings use
+  the same controls, and "Sign a file" puts a signature on a page the same way.
+- File tools: page numbers, make a PDF smaller, PDF to images, add or remove a password.
+- Ready-made pages: signature size, place, strength, ink colour, paper removal, line, name, title
+  and date; logo size.
+
+### Changed
+- Translation under the lines: each translated line spans its own line at one even size, uses the
+  space already on the page, and no longer adds empty pages. Code is left alone.
+- Ink tanks count paper type, sheet size and quality, and learn from each new reading.
+- Tools page: reader and translator first, the file tools on one board, the rest in clear sections.
+- Downloads of language packs resume after a break.
+
+### Fixed
+- A job that starts while another prints waits its turn; stopped jobs count the pages they printed.
+- "Print again" from the history works for files that are still there and says so when they are gone.
+- Previews and long PDFs open faster and use less memory; a page is never printed blank when memory
+  runs out.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added
