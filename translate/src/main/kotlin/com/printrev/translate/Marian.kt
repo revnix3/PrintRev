@@ -20,7 +20,9 @@ import java.nio.LongBuffer
  * The translation is greedy (one best word at a time) with the key/value cache, which is quick on a phone
  * and gives the same sentences as beam search most of the time.
  */
-class MarianModel(dir: File, threads: Int = 2, private val prefix: String = "") : AutoCloseable {
+class MarianModel(dir: File, threads: Int = 2, private val prefix: String = "") : MtModel {
+    override fun translate(text: String, beams: Int, cancelled: () -> Boolean) = translateBeam(text, beams, cancelled)
+
     private val env = OrtEnvironment.getEnvironment()
     private val encoder: OrtSession
     private val decoder: OrtSession

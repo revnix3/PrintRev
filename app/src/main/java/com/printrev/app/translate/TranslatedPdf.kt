@@ -20,6 +20,8 @@ enum class TrMark(val fill: Int, val edge: Int) {
     YELLOW(0xFFFFF3A6.toInt(), 0xFFE8C21A.toInt()),
     RED(0xFFFFD7D9.toInt(), 0xFFC8102E.toInt()),
     BLUE(0xFFD6E9FF.toInt(), 0xFF2F6FB5.toInt()),
+    /** No highlight: the translation is written in blue ink instead. */
+    NONE(0x00FFFFFF, 0xFF1B4C96.toInt()),
 }
 
 /**
@@ -84,7 +86,7 @@ object TranslatedPdf {
                 need(l.height + 10f); draw(page!!.canvas, l, M, y); y += l.height + 10f
             } else {
                 val orig = layout(b.text, from, width, 10.5f, null, INK)
-                val trl = layout(tr, to, width - 16, 10.5f, null, INK)
+                val trl = layout(tr, to, width - 16, 10.5f, null, if (mark == TrMark.NONE) mark.edge else INK)
                 val total = orig.height + 4f + trl.height + 10f + 12f
                 need(minOf(total, (H - 2 * M - 18)))
                 draw(page!!.canvas, orig, M, y); y += orig.height + 4f

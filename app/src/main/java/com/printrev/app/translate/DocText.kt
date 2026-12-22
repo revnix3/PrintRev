@@ -15,6 +15,8 @@ import com.printrev.translate.Gray
 import com.printrev.translate.LangDetect
 import com.printrev.translate.LineFinder
 import com.printrev.translate.LineReader
+import com.printrev.translate.Lines
+import com.printrev.translate.PdfWord
 import com.printrev.translate.TextLine
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -77,7 +79,8 @@ class DocText(private val ctx: Context, private val store: PackStore) {
                 }
             }
         }
-        lines.sortWith(compareBy({ it.page }, { it.top }))
+        // Pages in order; inside a page the lines already come in reading order.
+        lines.sortBy { it.page }
         val sizes = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
             PdfRenderer(pfd).use { r -> (0 until r.pageCount).map { i -> r.openPage(i).use { it.width.toFloat() to it.height.toFloat() } } }
         }.orEmpty()
@@ -104,7 +107,7 @@ class DocText(private val ctx: Context, private val store: PackStore) {
         val haveAr = store.installed(ar); val haveLat = store.installed(lat)
         if (!haveAr && !haveLat) return null
         val useArabic = when {
-            hintLang == "ar" -> haveAr
+            hintLang == "ar" || hintLang == "fa" || hintLang == "ur" -> haveAr
             hintLang != null -> !haveLat
             !haveAr -> false
             !haveLat -> true
@@ -145,13 +148,13 @@ class DocText(private val ctx: Context, private val store: PackStore) {
 
     /** PDFBox's text reader, keeping each line with where it sits on the page. */
     internal class PageLines(val page: Int) : PDFTextStripper() {
-        val out = ArrayList<TextLine>()
+        private val words = ArrayList<PdfWord>()
         init { sortByPosition = true }
 
         fun run(doc: PDDocument): List<TextLine> {
             startPage = page + 1; endPage = page + 1
             getText(doc)
-            return out
+            return Lines.build(words, page)
         }
 
         override fun writeString(text: String, positions: MutableList<TextPosition>) {
@@ -159,18 +162,35 @@ class DocText(private val ctx: Context, private val store: PackStore) {
             var l = Float.MAX_VALUE; var r = 0f; var t = Float.MAX_VALUE; var b = 0f
             for (p in positions) {
                 if (p.unicode.isNullOrBlank()) continue
-                // heightDir is often only the height of small letters; the font size gives the real line.
-                val size = maxOf(p.fontSizeInPt, p.heightDir * 1.35f, 4f).coerceAtMost(120f)
+                // The font size gives the real line; some files write it as 1 and scale the page instead.
+                val size = (if (p.fontSizeInPt >= maxOf(4f, p.heightDir * 0.9f)) p.fontSizeInPt else maxOf(p.heightDir * 1.35f, 4f)).coerceAtMost(120f)
                 l = minOf(l, p.xDirAdj); r = maxOf(r, p.xDirAdj + p.widthDirAdj)
                 t = minOf(t, p.yDirAdj - size * 0.82f); b = maxOf(b, p.yDirAdj + size * 0.22f)
             }
             if (r <= l || b <= t) return
-            // Pieces of the same line come one by one: join them when they share a baseline.
-            val last = out.lastOrNull()
-            if (last != null && kotlin.math.abs(last.bottom - b) < (b - t) * 0.3f && l > last.left - 1f) {
-                out[out.size - 1] = last.copy(text = last.text + " " + text, left = minOf(last.left, l), right = maxOf(last.right, r), top = minOf(last.top, t), bottom = maxOf(last.bottom, b))
-            } else out.add(TextLine(text, page, l, t, r, b))
+            val font = runCatching { positions.first().font }.getOrNull()
+            val name = runCatching { font?.name }.getOrNull().orEmpty().lowercase()
+            val mono = monoFonts.any { it in name } || runCatching { font?.fontDescriptor?.isFixedPitch }.getOrNull() == true
+            val bold = "bold" in name || "black" in name || "heavy" in name || runCatching { font?.fontDescriptor?.isForceBold }.getOrNull() == true
+            words += PdfWord(if (text.any { it.code in 0x600..0x6FF }) arabicWord(positions) else text, l, t, r, b, mono, bold)
         }
+
+        /**
+         * An Arabic word from its placed letters, right to left. The stripper turns words around letter by letter,
+         * which also turns joined letters such as "لا" into "ال"; taking whole glyphs keeps them right.
+         */
+        private fun arabicWord(positions: List<TextPosition>): String {
+            val sb = StringBuilder(); val run = ArrayList<String>()
+            for (p in positions.filter { it.unicode != null }.sortedByDescending { it.xDirAdj }) {
+                val u = java.text.Normalizer.normalize(p.unicode, java.text.Normalizer.Form.NFKC)
+                if (u.any { it.isDigit() || it in 'A'..'z' }) { run.add(0, u); continue }
+                run.forEach { sb.append(it) }; run.clear(); sb.append(u)
+            }
+            run.forEach { sb.append(it) }
+            return sb.toString()
+        }
+
+        private companion object { val monoFonts = listOf("mono", "courier", "consol", "typewriter", "menlo", "cmtt", "lettergothic", "ocr", "code") }
     }
 
     companion object {
