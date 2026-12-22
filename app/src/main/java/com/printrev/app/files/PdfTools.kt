@@ -8,12 +8,26 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.printrev.app.render.StampPainter
+import com.printrev.core.model.Stamp
+import com.printrev.core.model.StampSpot
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import com.tom_roush.pdfbox.util.Matrix
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.File
 import java.io.OutputStream
 import kotlin.math.min
@@ -133,6 +147,171 @@ object PdfTools {
                 target.save(out)
             }
         }
+    }
+
+    /** Writes a copy of [source] (a PDF or a picture) with the watermark [s] on its pages. */
+    fun stamp(context: Context, source: Uri, s: Stamp, out: OutputStream) {
+        val art = StampPainter.art(s) ?: throw PdfToolException("stamp_empty")
+        val doc = if (isPdf(context, source)) load(context, source) else { init(context); PDDocument().also { addPicturePage(context, it, source) } }
+        doc.use {
+            val wanted = if (s.pages.isBlank()) null else (parseRanges(s.pages, doc.numberOfPages) ?: throw PdfToolException("stamp_pages")).flatten().toSet()
+            // One picture shared by every page keeps the file small.
+            val img = LosslessFactory.createFromImage(doc, art)
+            val see = PDExtendedGraphicsState().apply { nonStrokingAlphaConstant = s.opacity.coerceIn(0f, 1f); alphaSourceFlag = false }
+            val mm = 72.0 / 25.4
+            doc.pages.forEachIndexed { i, page ->
+                if (wanted != null && i !in wanted) return@forEachIndexed
+                val box = page.cropBox
+                val turn = ((page.rotation % 360) + 360) % 360
+                val side = turn == 90 || turn == 270
+                val pw = (if (side) box.height else box.width).toDouble(); val ph = (if (side) box.width else box.height).toDouble()
+                val sw = pw * s.size; val sh = sw * art.height / art.width
+                val mode = if (s.behind) PDPageContentStream.AppendMode.PREPEND else PDPageContentStream.AppendMode.APPEND
+                PDPageContentStream(doc, page, mode, true, true).use { c ->
+                    c.setGraphicsStateParameters(see)
+                    for ((xMm, yMm) in s.places(pw / mm, ph / mm, art.height.toDouble() / art.width)) {
+                        // From the page as it is seen (origin top left) to the page as it is stored.
+                        val u = xMm * mm; val v = ph - yMm * mm
+                        val (x, y) = when (turn) { 90 -> box.width - v to u; 180 -> box.width - u to box.height - v; 270 -> v to box.height - u; else -> u to v }
+                        val m = Matrix.getTranslateInstance((box.lowerLeftX + x).toFloat(), (box.lowerLeftY + y).toFloat())
+                        m.rotate(Math.toRadians((s.angle + turn).toDouble()))
+                        m.translate((-sw / 2).toFloat(), (-sh / 2).toFloat())
+                        m.scale(sw.toFloat(), sh.toFloat())
+                        c.drawImage(img, m)
+                    }
+                }
+            }
+            doc.save(out)
+        }
+    }
+
+    /** Size of a PDF page in mm as it is seen, or null for a file that is not a PDF. */
+    fun pageSizeMm(context: Context, uri: Uri, index: Int): Pair<Float, Float>? = try {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+            PdfRenderer(fd).use { r -> r.openPage(index).use { it.width * 25.4f / 72 to it.height * 25.4f / 72 } }
+        }
+    } catch (_: Exception) { null }
+
+    /** A picture as [addPicturePage] will lay it on its page, [width] pixels wide, for previews. */
+    fun pictureOnPage(context: Context, uri: Uri, width: Int): Bitmap? = try {
+        decodeUpright(context, uri, width)?.let { b ->
+            val flat = b.width > b.height
+            val w = width; val h = if (flat) (w * 210 / 297) else (w * 297 / 210)
+            val m = 18f / (if (flat) PDRectangle.A4.height else PDRectangle.A4.width) * w
+            val k = min((w - 2 * m) / b.width, (h - 2 * m) / b.height)
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { out ->
+                out.eraseColor(android.graphics.Color.WHITE)
+                val dw = b.width * k; val dh = b.height * k
+                android.graphics.Canvas(out).drawBitmap(b, null, android.graphics.RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                b.recycle()
+            }
+        }
+    } catch (_: Exception) { null }
+
+    /** Writes page numbers from [start] on; [total] adds "of how many", [skipFirst] leaves a cover without one. */
+    fun number(context: Context, source: Uri, spot: StampSpot, start: Int, total: Boolean, skipFirst: Boolean, out: OutputStream) {
+        load(context, source).use { doc ->
+            val last = start + doc.numberOfPages - 1 - (if (skipFirst) 1 else 0)
+            doc.pages.forEachIndexed { i, page ->
+                if (skipFirst && i == 0) return@forEachIndexed
+                val n = start + i - (if (skipFirst) 1 else 0)
+                val text = if (total) "$n / $last" else "$n"
+                val font = PDType1Font.HELVETICA; val pt = 10f
+                val tw = font.getStringWidth(text) / 1000 * pt
+                val box = page.cropBox
+                val turn = ((page.rotation % 360) + 360) % 360
+                val side = turn == 90 || turn == 270
+                val pw = if (side) box.height else box.width; val ph = if (side) box.width else box.height
+                val u = when (spot.h) { -1 -> 34f; 1 -> pw - 34f - tw; else -> (pw - tw) / 2 }
+                val v = if (spot.v < 0) ph - 28f else 22f
+                val (x, y) = when (turn) { 90 -> box.width - v to u; 180 -> box.width - u to box.height - v; 270 -> v to box.height - u; else -> u to v }
+                PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { c ->
+                    c.beginText(); c.setFont(font, pt); c.setNonStrokingColor(60, 60, 60)
+                    c.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(turn.toDouble()), box.lowerLeftX + x, box.lowerLeftY + y))
+                    c.showText(text); c.endText()
+                }
+            }
+            doc.save(out)
+        }
+    }
+
+    /**
+     * Makes a PDF smaller by storing its pictures at most [maxSide] pixels long, as JPEG. Words and line drawings
+     * are not touched. A picture that would not get smaller, or that has see-through parts, stays as it is.
+     */
+    fun shrink(context: Context, source: Uri, maxSide: Int, quality: Float, grey: Boolean, out: OutputStream) {
+        load(context, source).use { doc ->
+            val done = HashMap<Any, PDImageXObject?>()
+            fun walk(res: PDResources?, depth: Int) {
+                res ?: return
+                for (name in res.xObjectNames.toList()) {
+                    val x = runCatching { res.getXObject(name) }.getOrNull() ?: continue
+                    if (x is PDFormXObject) { if (depth < 4) walk(x.resources, depth + 1); continue }
+                    if (x !is PDImageXObject || x.isStencil || x.cosObject.containsKey(COSName.SMASK) || x.cosObject.containsKey(COSName.MASK)) continue
+                    val smaller = done.getOrPut(x.cosObject) { smaller(doc, x, maxSide, quality, grey) }
+                    if (smaller != null) res.put(name, smaller)
+                }
+            }
+            for (page in doc.pages) walk(page.resources, 0)
+            doc.save(out)
+        }
+    }
+
+    private fun smaller(doc: PDDocument, x: PDImageXObject, maxSide: Int, quality: Float, grey: Boolean): PDImageXObject? {
+        val long = maxOf(x.width, x.height)
+        // Tiny pictures and one-bit scans (fax pages) are already as small as they get.
+        if (long < 200 || x.bitsPerComponent == 1) return null
+        val src = x.image ?: return null
+        val k = min(1f, maxSide.toFloat() / long)
+        val w = (src.width * k).toInt().coerceAtLeast(1); val h = (src.height * k).toInt().coerceAtLeast(1)
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        b.eraseColor(android.graphics.Color.WHITE)
+        val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        if (grey) p.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+        android.graphics.Canvas(b).drawBitmap(src, null, android.graphics.Rect(0, 0, w, h), p)
+        src.recycle()
+        val made = JPEGFactory.createFromImage(doc, b, quality)
+        b.recycle()
+        return made.takeIf { grey || it.cosObject.length < x.cosObject.length }
+    }
+
+    /** Saves [pages] of [source] as JPEG pictures at [dpi] in the folder [tree]. */
+    fun toPictures(context: Context, source: Uri, pages: List<Int>, dpi: Int, tree: Uri) {
+        val base = displayName(context, source).substringBeforeLast('.')
+        val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val fd = context.contentResolver.openFileDescriptor(source, "r") ?: throw PdfToolException("pdf_cannot_open")
+        fd.use {
+            PdfRenderer(fd).use { r ->
+                for (i in pages) {
+                    val b = r.openPage(i).use { p ->
+                        val k = min(dpi / 72f, 5000f / maxOf(p.width, p.height))
+                        Bitmap.createBitmap((p.width * k).toInt().coerceAtLeast(1), (p.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { b ->
+                            b.eraseColor(android.graphics.Color.WHITE); p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                    val file = DocumentsContract.createDocument(context.contentResolver, dir, "image/jpeg", "$base p${i + 1}") ?: throw PdfToolException("pdf_cannot_save")
+                    context.contentResolver.openOutputStream(file)?.use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) } ?: throw PdfToolException("pdf_cannot_save")
+                    b.recycle()
+                }
+            }
+        }
+    }
+
+    /** Writes a copy that asks for [password] before it opens (AES). */
+    fun lock(context: Context, source: Uri, password: String, out: OutputStream) {
+        load(context, source).use { doc ->
+            doc.protect(StandardProtectionPolicy(password, password, AccessPermission()).apply { encryptionKeyLength = 128; isPreferAES = true })
+            doc.save(out)
+        }
+    }
+
+    /** Writes a copy without the password, for someone who knows it. */
+    fun unlock(context: Context, source: Uri, password: String, out: OutputStream) {
+        init(context)
+        val doc = try {
+            context.contentResolver.openInputStream(source)!!.use { PDDocument.load(it, password) }
+        } catch (e: InvalidPasswordException) { throw PdfToolException("pdf_wrong_password") } catch (e: Exception) { throw PdfToolException("pdf_cannot_open") }
+        doc.use { it.isAllSecurityToBeRemoved = true; it.save(out) }
     }
 
     /**

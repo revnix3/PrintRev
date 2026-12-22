@@ -362,12 +362,17 @@ fun JobSettingsScreen(vm: AppViewModel, itemId: String?, onClose: () -> Unit) {
 
             // ---- Extras
             val extrasSum = listOfNotNull(
-                s.watermarkText?.let { "“$it”" },
+                s.stamp?.let { if (it.imageUri != null) stringResource(R.string.wm_picture) else "“${it.text}”" },
                 if (s.pageNumbers) stringResource(R.string.sum_numbers) else null,
                 if (s.mirror) stringResource(R.string.sum_mirror) else null,
             ).joinToString(" · ").ifEmpty { stringResource(R.string.sum_none) }
             Fold("extras", Icons.Outlined.AutoFixHigh, stringResource(R.string.sec_extras), extrasSum, "extras" in open, ::toggle) {
-                OutlinedTextField(s.watermarkText ?: "", { s = s.copy(watermarkText = it.ifBlank { null }) }, label = { Text(stringResource(R.string.watermark)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+val mark = s.watermark ?: s.watermarkText?.let { com.printrev.core.model.Stamp(text = it) }
+                val draft = stringResource(R.string.wm_draft)
+                SwitchRow(stringResource(R.string.wm_title), mark != null) { on ->
+                    s = s.copy(watermarkText = null, watermark = if (on) vm.settings.value.lastStamp?.copy(pages = "") ?: com.printrev.core.model.Stamp(text = draft) else null)
+                }
+                if (mark != null) StampControls(vm, mark, forFile = false) { s = s.copy(watermarkText = null, watermark = it) }
                 SwitchRow(stringResource(R.string.page_numbers), s.pageNumbers) { s = s.copy(pageNumbers = it) }
                 SwitchRow(stringResource(R.string.mirror), s.mirror, sub = stringResource(R.string.mirror_sub)) { s = s.copy(mirror = it) }
             }

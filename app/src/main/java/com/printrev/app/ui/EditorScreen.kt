@@ -557,7 +557,7 @@ private fun markLabel(k: MarkKind) = when (k) {
 }
 
 @Composable
-private fun fontLabel(f: TextFont) = when (f) {
+internal fun fontLabel(f: TextFont) = when (f) {
     TextFont.SANS -> stringResource(R.string.ed_font_sans); TextFont.SERIF -> stringResource(R.string.ed_font_serif)
     TextFont.MONO -> stringResource(R.string.ed_font_mono)
     TextFont.PLEX -> "Plex"; TextFont.NASKH -> stringResource(R.string.font_naskh); TextFont.TAJAWAL -> stringResource(R.string.font_tajawal)

@@ -1,12 +1,14 @@
 package com.printrev.app.reader
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.printrev.app.files.PdfTools
+import java.io.File
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination
@@ -21,8 +23,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class RecentDoc(val uri: String, val name: String, val page: Int = 0, val pages: Int = 0, val offset: Int = 0, val at: Long = 0, val shelf: String = "")
 
-/** Files opened in the reader, newest first, each with the page where reading stopped. */
+/** The reader's library, newest first: each file with its shelf and the page where reading stopped. */
 class ReaderStore(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("reader", 0)
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -32,22 +35,56 @@ class ReaderStore(context: Context) {
 
     fun save(d: RecentDoc) {
         val old = recent()
-        val shelf = d.shelf.ifEmpty { old.firstOrNull { it.uri == d.uri }?.shelf.orEmpty() }
-        write(listOf(d.copy(at = System.currentTimeMillis(), shelf = shelf)) + old.filterNot { it.uri == d.uri })
+        val before = old.firstOrNull { it.uri == d.uri }
+        // The shelf and a name given by hand survive reading on.
+        write(listOf(d.copy(at = System.currentTimeMillis(), shelf = d.shelf.ifEmpty { before?.shelf.orEmpty() }, name = before?.name ?: d.name)) + old.filterNot { it.uri == d.uri })
     }
 
-    /** Files on a shelf stay until they are removed; loose ones keep only the newest twelve. */
-    private fun write(list: List<RecentDoc>) {
-        var loose = 0
-        val kept = list.filter { it.shelf.isNotEmpty() || loose++ < 12 }
-        prefs.edit().putString("recent", json.encodeToString(kept)).apply()
+    private fun write(list: List<RecentDoc>) = prefs.edit().putString("recent", json.encodeToString(list)).apply()
+
+    /**
+     * Adds a picked file to the library, on [shelf]. Access to a file from another app can end when that app
+     * says so; when it cannot be kept, the library keeps its own copy instead.
+     */
+    fun add(uri: Uri, shelf: String = ""): RecentDoc {
+        val kept = keep(uri)
+        val old = get(kept.toString())
+        val pages = old?.pages ?: PdfTools.pageCount(app, kept)
+        val d = (old ?: RecentDoc(kept.toString(), PdfTools.displayName(app, uri), pages = pages)).copy(at = System.currentTimeMillis(), shelf = shelf.ifEmpty { old?.shelf.orEmpty() })
+        write(listOf(d) + recent().filterNot { it.uri == d.uri })
+        return d
+    }
+
+    private fun keep(uri: Uri): Uri {
+        if (uri.scheme != "content") return uri
+        val lasting = runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess
+        if (lasting) return uri
+        val name = PdfTools.displayName(app, uri).replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_").takeLast(100)
+        val f = File(File(app.filesDir, "books").apply { mkdirs() }, name)
+        val part = File(f.path + ".part")
+        app.contentResolver.openInputStream(uri)!!.use { input -> part.outputStream().use { input.copyTo(it) } }
+        // The same file again replaces its copy; another file with the same name gets a number.
+        val target = if (!f.exists() || f.length() == part.length()) f else generateSequence(2) { it + 1 }.map { File(f.parentFile, "${f.nameWithoutExtension} ($it).pdf") }.first { !it.exists() }
+        part.renameTo(target)
+        return Uri.fromFile(target)
+    }
+
+    suspend fun cover(d: RecentDoc): Bitmap? = Covers.of(app, d.uri)
+
+    /** Deletes the library's own copies and translated files that no entry points to any more. */
+    fun tidy() {
+        val used = recent().map { it.uri }.toSet()
+        val old = System.currentTimeMillis() - 24 * 3600_000L
+        listOf("books", "translated").forEach { dir ->
+            File(app.filesDir, dir).listFiles()?.filter { it.lastModified() < old && Uri.fromFile(it).toString() !in used }?.forEach { it.delete() }
+        }
     }
 
     /** Shelves the reader's files are sorted onto, in the order they were made. */
     fun shelves(): List<String> = runCatching { json.decodeFromString<List<String>>(prefs.getString("shelves", "[]")!!) }.getOrDefault(emptyList())
 
     fun addShelf(name: String) {
-        val n = name.trim().take(40)
+        val n = name.trim().take(SHELF_NAME)
         if (n.isNotEmpty() && n !in shelves()) prefs.edit().putString("shelves", json.encodeToString(shelves() + n)).apply()
     }
 
@@ -56,7 +93,17 @@ class ReaderStore(context: Context) {
         write(recent().map { if (it.shelf == name) it.copy(shelf = "") else it })
     }
 
-    fun move(uri: String, shelf: String) = write(recent().map { if (it.uri == uri) it.copy(shelf = shelf) else it })
+    /** Gives a shelf another name; its files and its place in the row stay. */
+    fun renameShelf(old: String, name: String) {
+        val n = name.trim().take(SHELF_NAME)
+        if (n.isEmpty() || n == old || n in shelves()) return
+        prefs.edit().putString("shelves", json.encodeToString(shelves().map { if (it == old) n else it })).apply()
+        write(recent().map { if (it.shelf == old) it.copy(shelf = n) else it })
+    }
+
+    fun move(uris: Set<String>, shelf: String) = write(recent().map { if (it.uri in uris) it.copy(shelf = shelf) else it })
+
+    fun rename(uri: String, name: String) = write(recent().map { if (it.uri == uri) it.copy(name = name) else it })
 
     /**
      * The shelf a file most likely belongs on: the one whose files share the most words of its name
@@ -75,7 +122,14 @@ class ReaderStore(context: Context) {
     private fun words(name: String): Set<String> = name.substringBeforeLast('.').lowercase()
         .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 && it.any(Char::isLetter) }.toSet()
 
-    fun forget(uri: String) = write(recent().filterNot { it.uri == uri })
+    /** Takes files out of the library (the files themselves stay on the phone) and returns them for undo. */
+    fun forget(uris: Set<String>): List<RecentDoc> {
+        val (gone, kept) = recent().partition { it.uri in uris }
+        write(kept)
+        return gone
+    }
+
+    fun restore(docs: List<RecentDoc>) = write((recent().filterNot { r -> docs.any { it.uri == r.uri } } + docs).sortedByDescending { it.at })
 
     var mode: Int
         get() = prefs.getInt("mode", 0)
@@ -83,6 +137,8 @@ class ReaderStore(context: Context) {
     var brightness: Float
         get() = prefs.getFloat("brightness", -1f)
         set(v) = prefs.edit().putFloat("brightness", v).apply()
+
+    companion object { const val SHELF_NAME = 40 }
 }
 
 data class Section(val title: String, val page: Int, val level: Int)

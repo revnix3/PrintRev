@@ -62,7 +62,9 @@ data class PrintSettings(
     /** Photo grid: cell size in mm (e.g. 35x45 passport). */
     val photoCellWidthMm: Double = 35.0,
     val photoCellHeightMm: Double = 45.0,
+    /** Plain watermark words from before 0.11; [watermark] wins when it is set. */
     val watermarkText: String? = null,
+    val watermark: Stamp? = null,
     val pageNumbers: Boolean = false,
     val mirror: Boolean = false,
     /** Hand placement: extra zoom on top of the scale mode (1.0 = none). */
@@ -71,6 +73,8 @@ data class PrintSettings(
     val placeOffsetXmm: Double = 0.0,
     val placeOffsetYmm: Double = 0.0,
 ) {
+    /** The watermark to print, if any. */
+    val stamp: Stamp? get() = (watermark ?: watermarkText?.let { Stamp(text = it) })?.takeUnless { it.isEmpty }
     val hasHandPlacement: Boolean get() = placeZoom != 1.0 || placeOffsetXmm != 0.0 || placeOffsetYmm != 0.0
 
     fun normalized(): PrintSettings = copy(

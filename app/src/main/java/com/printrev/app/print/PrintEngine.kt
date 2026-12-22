@@ -65,7 +65,7 @@ class PreparedJob(
     val totalSides: Int get() = sidesByFile.sumOf { it.size }
     fun raster(ref: PageRef?, rotate180: Boolean): PageRaster =
         if (ref == null) BlankRaster(fmt.widthPx, fmt.heightPx)
-        else SideRaster(sidesByFile[ref.file][ref.page], fmt, { docs[it] }, rotate180, settings.mirror, lut, settings.watermarkText)
+        else SideRaster(sidesByFile[ref.file][ref.page], fmt, { docs[it] }, rotate180, settings.mirror, lut, settings.stamp)
     override fun close() { docs.forEach { runCatching { it.close() } } }
 }
 

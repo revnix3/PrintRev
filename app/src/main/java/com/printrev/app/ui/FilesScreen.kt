@@ -32,6 +32,11 @@ import androidx.compose.material.icons.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.Pin
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.BrandingWatermark
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.ViewModule
@@ -74,52 +79,38 @@ import com.printrev.app.files.parseRanges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class FileMode { HOME, MERGE, SPLIT, ORGANIZE }
+/** The file tools, in the order the Tools tab shows them. */
+enum class FileTool(val label: Int, val icon: ImageVector) {
+    EDIT(R.string.ft_edit, Icons.Outlined.Edit),
+    WATERMARK(R.string.ft_watermark, Icons.Outlined.BrandingWatermark),
+    SIGN(R.string.ft_sign, Icons.Outlined.Draw),
+    NUMBERS(R.string.ft_numbers, Icons.Outlined.Pin),
+    MERGE(R.string.ft_merge, Icons.Outlined.CallMerge),
+    SPLIT(R.string.ft_split, Icons.Outlined.CallSplit),
+    ORGANIZE(R.string.ft_organize, Icons.Outlined.ViewModule),
+    SHRINK(R.string.ft_shrink, Icons.Outlined.Compress),
+    PICTURES(R.string.ft_pictures, Icons.Outlined.Image),
+    LOCK(R.string.ft_lock, Icons.Outlined.Lock),
+}
 
 /**
- * File tools: edit a picture or page, join files into one PDF, split a PDF, and reorder, turn or
- * drop its pages. PDF pages are copied as they are, so text stays sharp.
+ * One of the file tools on its own page. PDF pages are copied as they are, so text stays sharp, and the
+ * file the user picked is never changed: every tool saves a new one.
  */
 @Composable
-fun FilesScreen(vm: AppViewModel, onClose: () -> Unit, openEditor: (String) -> Unit) {
-    var mode by remember { mutableStateOf(FileMode.HOME) }
-    val back = { if (mode == FileMode.HOME) onClose() else mode = FileMode.HOME }
-    BackHandler { back() }
-    val title = stringResource(when (mode) {
-        FileMode.HOME -> R.string.files_title; FileMode.MERGE -> R.string.files_merge
-        FileMode.SPLIT -> R.string.files_split; FileMode.ORGANIZE -> R.string.files_organize
-    })
-    when (mode) {
-        FileMode.HOME -> SubPage(title, onClose) { FilesHome(vm, openEditor) { mode = it } }
-        FileMode.MERGE -> MergePage(vm, title, back)
-        FileMode.SPLIT -> SubPage(title, back) { SplitPage(vm) }
-        FileMode.ORGANIZE -> OrganizePage(vm, title, back)
-    }
-}
-
-@Composable
-private fun FilesHome(vm: AppViewModel, openEditor: (String) -> Unit, go: (FileMode) -> Unit) {
-    val pickEdit = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.addForEdit(u, openEditor) }
-    FileCard(Icons.Outlined.Edit, R.string.files_edit, R.string.files_edit_sub) { pickEdit.launch(arrayOf("image/*", "application/pdf")) }
-    FileCard(Icons.Outlined.CallMerge, R.string.files_merge, R.string.files_merge_sub) { go(FileMode.MERGE) }
-    FileCard(Icons.Outlined.CallSplit, R.string.files_split, R.string.files_split_sub) { go(FileMode.SPLIT) }
-    FileCard(Icons.Outlined.ViewModule, R.string.files_organize, R.string.files_organize_sub) { go(FileMode.ORGANIZE) }
-    Note(stringResource(R.string.files_note))
-}
-
-@Composable
-private fun FileCard(icon: ImageVector, title: Int, sub: Int, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+fun FilesScreen(vm: AppViewModel, tool: FileTool, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    when (tool) {
+        FileTool.MERGE -> MergePage(vm, stringResource(R.string.files_merge), onClose)
+        FileTool.SPLIT -> SubPage(stringResource(R.string.files_split), onClose) { SplitPage(vm) }
+        FileTool.ORGANIZE -> OrganizePage(vm, stringResource(R.string.files_organize), onClose)
+        FileTool.WATERMARK -> StampPage(vm, stringResource(R.string.wm_title), signing = false, onClose)
+        FileTool.SIGN -> StampPage(vm, stringResource(R.string.sg_title), signing = true, onClose)
+        FileTool.NUMBERS -> NumbersPage(vm, stringResource(R.string.num_title), onClose)
+        FileTool.SHRINK -> ShrinkPage(vm, stringResource(R.string.shr_title), onClose)
+        FileTool.PICTURES -> PicturesPage(vm, stringResource(R.string.pic_title), onClose)
+        FileTool.LOCK -> LockPage(vm, stringResource(R.string.lock_title), onClose)
+        FileTool.EDIT -> androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }
     }
 }
 

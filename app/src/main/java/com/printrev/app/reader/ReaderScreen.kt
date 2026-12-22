@@ -1,7 +1,6 @@
 package com.printrev.app.reader
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -37,22 +36,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.BrightnessMedium
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Translate
@@ -81,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -107,9 +95,6 @@ import com.printrev.app.files.PageOp
 import com.printrev.app.files.PdfTools
 import com.printrev.app.ui.AppViewModel
 import com.printrev.app.ui.Note
-import com.printrev.app.ui.Quill
-import com.printrev.app.ui.SectionTitle
-import com.printrev.app.ui.SubPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
@@ -140,110 +125,9 @@ private fun filterFor(mode: Int): ColorFilter? = when (mode) {
  */
 @Composable
 fun ReaderScreen(vm: AppViewModel, start: String?, onClose: () -> Unit, openTranslate: (Uri) -> Unit) {
-    var current by remember { mutableStateOf(start?.let { Uri.parse(it) }) }
-    val u = current
-    if (u == null) ReaderHome(onClose) { current = it } else ReaderView(vm, u, onClose = { if (start == null) current = null else onClose() }, openTranslate)
-}
-
-@Composable
-private fun ReaderHome(onClose: () -> Unit, open: (Uri) -> Unit) {
-    val ctx = LocalContext.current
-    val store = remember { ReaderStore(ctx) }
-    var recent by remember { mutableStateOf(store.recent()) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) {
-            runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            open(u)
-        }
-    }
-    SubPage(stringResource(R.string.rd_title), onClose) {
-        Button(onClick = { pick.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Icon(Icons.Outlined.FolderOpen, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.rd_open))
-        }
-        var shelves by remember { mutableStateOf(store.shelves()) }
-        var filter by remember { mutableStateOf<String?>(null) }
-        var naming by remember { mutableStateOf<String?>(null) } // uri to move after naming, or "" for none
-        fun reload() { recent = store.recent(); shelves = store.shelves() }
-        if (recent.isNotEmpty() || shelves.isNotEmpty()) Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(filter == null, { filter = null }, { Text(stringResource(R.string.rd_shelf_all)) })
-            shelves.forEach { sh ->
-                val n = recent.count { it.shelf == sh }
-                FilterChip(filter == sh, { filter = if (filter == sh) null else sh }, { Text("$sh · $n") })
-            }
-            AssistChip({ naming = "" }, { Text(stringResource(R.string.rd_shelf_new)) },
-                leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) })
-        }
-        // "All" shows every shelf as its own section, then the files not sorted yet.
-        val groups: List<Pair<String, List<RecentDoc>>> = if (filter != null) listOf(filter!! to recent.filter { it.shelf == filter })
-            else shelves.map { sh -> sh to recent.filter { it.shelf == sh } }.filter { it.second.isNotEmpty() } +
-                listOf("" to recent.filter { it.shelf.isEmpty() || it.shelf !in shelves })
-        groups.forEach { (sh, docs) ->
-            if (docs.isEmpty() && filter == null) return@forEach
-            SectionTitle(if (sh.isEmpty()) stringResource(if (shelves.isEmpty()) R.string.rd_recent else R.string.rd_shelf_none) else sh)
-            if (docs.isEmpty()) Note(stringResource(R.string.rd_shelf_empty))
-            docs.forEach { d -> RecentRow(d, shelves, store.suggest(d), open = { open(Uri.parse(d.uri)) },
-                move = { to -> store.move(d.uri, to); reload() }, newShelf = { naming = d.uri },
-                forget = { store.forget(d.uri); reload() }) }
-            if (filter != null && sh.isNotEmpty()) TextButton({ store.removeShelf(sh); filter = null; reload() }) {
-                Text(stringResource(R.string.rd_shelf_delete), color = MaterialTheme.colorScheme.error)
-            }
-        }
-        naming?.let { target ->
-            var name by remember { mutableStateOf("") }
-            AlertDialog(onDismissRequest = { naming = null },
-                title = { Text(stringResource(R.string.rd_shelf_new)) },
-                text = { OutlinedTextField(name, { name = it }, singleLine = true, placeholder = { Text(stringResource(R.string.rd_shelf_hint)) }) },
-                confirmButton = { TextButton({
-                    if (name.isNotBlank()) { store.addShelf(name); if (target.isNotEmpty()) store.move(target, name.trim().take(40)) }
-                    naming = null; reload()
-                }) { Text(stringResource(android.R.string.ok)) } },
-                dismissButton = { TextButton({ naming = null }) { Text(stringResource(android.R.string.cancel)) } })
-        }
-        if (recent.isEmpty()) Row(Modifier.padding(top = 12.dp)) {
-            Quill(Modifier.padding(top = 6.dp, start = 4.dp).size(18.dp))
-            Note(stringResource(R.string.rd_intro), Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun RecentRow(d: RecentDoc, shelves: List<String>, suggested: String?, open: () -> Unit, move: (String) -> Unit, newShelf: () -> Unit, forget: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Surface(onClick = open, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                if (d.pages > 0) {
-                    Text(stringResource(R.string.rd_stopped_at, d.page + 1, d.pages), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LinearProgressIndicator({ (d.page + 1f) / d.pages }, Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small))
-                }
-                // A file not on a shelf yet gets a one-tap suggestion when its name matches one.
-                if (d.shelf.isEmpty() && suggested != null) SuggestionChip({ move(suggested) },
-                    { Text(stringResource(R.string.rd_shelf_suggest, suggested), maxLines = 1) }, Modifier.height(28.dp))
-            }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(if (d.shelf.isEmpty()) Icons.Outlined.BookmarkBorder else Icons.Outlined.Bookmark, stringResource(R.string.rd_shelf_move))
-                }
-                DropdownMenu(menu, { menu = false }) {
-                    (listOfNotNull(suggested) + (shelves - setOfNotNull(suggested))).forEach { sh ->
-                        DropdownMenuItem({ Text(if (sh == suggested) "$sh ★" else sh) }, { menu = false; move(sh) },
-                            trailingIcon = { if (d.shelf == sh) Icon(Icons.Outlined.Check, null) })
-                    }
-                    if (d.shelf.isNotEmpty()) DropdownMenuItem({ Text(stringResource(R.string.rd_shelf_none)) }, { menu = false; move("") })
-                    DropdownMenuItem({ Text(stringResource(R.string.rd_shelf_new)) }, { menu = false; newShelf() },
-                        leadingIcon = { Icon(Icons.Outlined.Add, null) })
-                    DropdownMenuItem({ Text(stringResource(R.string.remove)) }, { menu = false; forget() },
-                        leadingIcon = { Icon(Icons.Outlined.Close, null) })
-                }
-            }
-        }
-    }
+    var saved by rememberSaveable { mutableStateOf(start) }
+    val u = remember(saved) { saved?.let { Uri.parse(it) } }
+    if (u == null) Library(vm, onClose, open = { saved = it.toString() }, openTranslate) else ReaderView(vm, u, onClose = { if (start == null) saved = null else onClose() }, openTranslate)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, kotlinx.coroutines.FlowPreview::class)

@@ -76,6 +76,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun requestAction(a: String) { _pendingAction.value = a }
     fun consumeAction() { _pendingAction.value = null }
 
+    /** A PDF another app asked PrintRev to open, on its way to the reader. */
+    private val _toRead = MutableStateFlow<String?>(null)
+    val toRead: StateFlow<String?> get() = _toRead
+    fun consumeRead() { _toRead.value = null }
+    fun openInReader(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val d = runCatching { com.printrev.app.reader.ReaderStore(getApplication()).add(uri) }.getOrNull()
+            withContext(Dispatchers.Main) { if (d != null) _toRead.value = d.uri else say("err_pdf_cannot_open") }
+        }
+    }
+
     // ---------------- printers ----------------
 
     fun startDiscovery() = c.discovery.start()
@@ -156,7 +167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
         // Per-job choices are not part of a printer's profile.
         val clean = s?.copy(copies = 1, pageRange = "", pageSubset = com.printrev.core.model.PageSubset.ALL, reverseOrder = false,
-            placeZoom = 1.0, placeOffsetXmm = 0.0, placeOffsetYmm = 0.0, watermarkText = null)?.normalized()
+            placeZoom = 1.0, placeOffsetXmm = 0.0, placeOffsetYmm = 0.0, watermarkText = null, watermark = null)?.normalized()
         c.settings.update { st -> st.copy(printers = st.printers.map { if (it.id == printerId) it.copy(defaultSettings = clean) else it }) }
         say(if (clean == null) "printer_defaults_cleared" else "printer_defaults_saved")
     }
@@ -322,7 +333,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Copies a picked logo or signature into the app (shrunk, as PNG) and returns its file:// address. */
     suspend fun keepTemplateImage(src: Uri, name: String): String? = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
-        val bmp = com.printrev.app.render.CalChart.loadPhoto(app, src, 900) ?: return@withContext null
+        // PNG and WebP keep their see-through parts; other pictures go through the photo loader, which turns them upright.
+        val clear = app.contentResolver.getType(src) in setOf("image/png", "image/webp")
+        val bmp = (if (clear) runCatching { app.contentResolver.openInputStream(src)?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { b ->
+            val k = 1400f / maxOf(b.width, b.height)
+            if (k >= 1f) b else Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+        } else null) ?: com.printrev.app.render.CalChart.loadPhoto(app, src, 1400) ?: return@withContext null
         val dir = java.io.File(app.filesDir, "template_assets").apply { mkdirs() }
         val f = java.io.File(dir, "${name}_${System.currentTimeMillis()}.png")
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -539,7 +555,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _previewInfo.value = PreviewInfo(sides, sheets, job.settings.borderless, job.format)
                     if (first == null) { _preview.value = null; return@use }
                     val scale = 600f / maxOf(job.fmt.widthPx, job.fmt.heightPx)
-                    val raster = SideRaster(first, job.fmt, { job.docs[it] }, false, s.mirror, job.lut, s.watermarkText, maxSourcePx = 900)
+                    val raster = SideRaster(first, job.fmt, { job.docs[it] }, false, s.mirror, job.lut, s.stamp, maxSourcePx = 900)
                     val bmp = raster.toBitmap(minOf(1f, scale))
                     raster.close()
                     ensureActive()

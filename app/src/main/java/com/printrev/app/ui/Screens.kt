@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,6 +59,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -75,6 +77,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -266,101 +269,115 @@ private fun SavedPrinterCard(vm: AppViewModel, p: SavedPrinter, selected: Boolea
 
 // ---------------------------------------------------------------- tools
 
-private enum class ToolGroup { DUPLEX, COLOR, PAGES }
-
-private class ToolAction(val icon: ImageVector, val title: Int, val sub: Int, val highlight: Boolean = false, val run: () -> Unit)
-
+/**
+ * Every tool in plain sight: reading and translating first, the file tools as a compact board, then what
+ * looks after paper, ink and the printer.
+ */
 @Composable
-fun ToolsScreen(vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openScan: () -> Unit, openTemplates: () -> Unit, highlightNozzle: Boolean = false, openInkTanks: () -> Unit = {}, openFiles: () -> Unit = {}, openTranslate: () -> Unit = {}, openReader: () -> Unit = {}) {
-    // Square groups; tapping one folds out its own tools right below it. One group is open at a time.
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<ToolGroup?>(if (highlightNozzle) ToolGroup.COLOR else null) }
-    val actions = mapOf(
-        ToolGroup.DUPLEX to listOf(
-            ToolAction(Icons.Outlined.Flip, R.string.tool_duplex, R.string.tool_duplex_sub, run = openDuplex),
-            ToolAction(Icons.Outlined.Pin, R.string.test_duplex, R.string.test_duplex_sub) { vm.startDuplexCalibration(); openDuplex() },
-        ),
-        ToolGroup.COLOR to listOf(
-            ToolAction(Icons.Outlined.Palette, R.string.tool_color, R.string.tool_color_sub, run = openColor),
-            ToolAction(Icons.Outlined.Opacity, R.string.tool_ink_tanks, R.string.tool_ink_tanks_sub, run = openInkTanks),
-            ToolAction(Icons.Outlined.ColorLens, R.string.test_color, R.string.test_color_sub) { vm.addTestPage(TestPages.COLOR_CHECK) },
-            ToolAction(Icons.Outlined.WaterDrop, R.string.test_nozzle, R.string.test_nozzle_sub, highlight = highlightNozzle) { vm.printNozzleCheck() },
-        ),
-        ToolGroup.PAGES to listOf(
-            ToolAction(Icons.Outlined.GridOn, R.string.tpl_title, R.string.tpl_sub, run = openTemplates),
-            ToolAction(Icons.Outlined.Straighten, R.string.test_ruler, R.string.test_ruler_sub) { vm.addTestPage(TestPages.RULER) },
-        ),
-    )
+fun ToolsScreen(
+    vm: AppViewModel, modifier: Modifier, openDuplex: () -> Unit, openColor: () -> Unit, openHistory: () -> Unit, openTemplates: () -> Unit, openInkTanks: () -> Unit,
+    openFiles: (FileTool) -> Unit, openEditor: (String) -> Unit, openTranslate: () -> Unit, openReader: () -> Unit, highlightNozzle: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val pickEdit = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.addForEdit(u, openEditor) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TabHeader(stringResource(R.string.tab_tools))
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val scheme = MaterialTheme.colorScheme
-            @Composable
-            fun GroupTile(g: ToolGroup?, icon: ImageVector, title: Int, sub: Int, container: Color, content: Color, m: Modifier, onClick: () -> Unit) =
-                ToolTile(icon, stringResource(title), stringResource(sub), m, container, content, selected = g != null && open == g, onClick = onClick)
-            @Composable
-            fun Folded(g: ToolGroup) {
-                androidx.compose.animation.AnimatedVisibility(open == g,
-                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
-                    ToolActionGrid(actions.getValue(g))
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ToolTile(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.rd_title), stringResource(R.string.rd_tile_sub), Modifier.weight(1f), scheme.primaryContainer, scheme.onPrimaryContainer, openReader)
+                ToolTile(Icons.Outlined.Translate, stringResource(R.string.tr_title), stringResource(R.string.tr_tile_sub), Modifier.weight(1f), scheme.tertiaryContainer, scheme.onTertiaryContainer, openTranslate)
+            }
+
+            SectionTitle(stringResource(R.string.files_title))
+            Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FileTool.entries.chunked(5).forEach { row ->
+                        Row { row.forEach { t -> FileToolButton(t, Modifier.weight(1f)) { if (t == FileTool.EDIT) pickEdit.launch(arrayOf("image/*", "application/pdf")) else openFiles(t) } } }
+                    }
                 }
             }
-            fun toggle(g: ToolGroup) { open = if (open == g) null else g }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GroupTile(ToolGroup.DUPLEX, Icons.Outlined.Flip, R.string.toolgrp_duplex, R.string.toolgrp_duplex_sub, scheme.tertiaryContainer, scheme.onTertiaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.DUPLEX) }
-                GroupTile(ToolGroup.COLOR, Icons.Outlined.Palette, R.string.toolgrp_color, R.string.toolgrp_color_sub, scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.COLOR) }
+
+            ToolSection(R.string.toolgrp_pages) {
+                ToolRow(Icons.Outlined.GridOn, R.string.tpl_title, R.string.tpl_sub, onClick = openTemplates)
+                ToolRow(Icons.Outlined.Straighten, R.string.test_ruler, R.string.test_ruler_sub, prints = true) { vm.addTestPage(TestPages.RULER) }
             }
-            Folded(ToolGroup.DUPLEX); Folded(ToolGroup.COLOR)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GroupTile(ToolGroup.PAGES, Icons.Outlined.GridOn, R.string.toolgrp_pages, R.string.toolgrp_pages_sub, scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f)) { toggle(ToolGroup.PAGES) }
-                GroupTile(null, Icons.Outlined.FolderOpen, R.string.files_title, R.string.files_tile_sub, scheme.tertiaryContainer, scheme.onTertiaryContainer, Modifier.weight(1f), openFiles)
+            ToolSection(R.string.toolgrp_color) {
+                ToolRow(Icons.Outlined.Opacity, R.string.tool_ink_tanks, R.string.tool_ink_tanks_sub, extra = { TankGlance(vm) }, onClick = openInkTanks)
+                ToolRow(Icons.Outlined.Palette, R.string.tool_color, R.string.tool_color_sub, onClick = openColor)
+                ToolRow(Icons.Outlined.WaterDrop, R.string.test_nozzle, R.string.test_nozzle_sub, prints = true, highlight = highlightNozzle) { vm.printNozzleCheck() }
+                ToolRow(Icons.Outlined.ColorLens, R.string.test_color, R.string.test_color_sub, prints = true) { vm.addTestPage(TestPages.COLOR_CHECK) }
             }
-            Folded(ToolGroup.PAGES)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GroupTile(null, Icons.AutoMirrored.Outlined.MenuBook, R.string.rd_title, R.string.rd_tile_sub, scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f), openReader)
-                GroupTile(null, Icons.Outlined.Translate, R.string.tr_title, R.string.tr_tile_sub, scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f), openTranslate)
+            ToolSection(R.string.toolgrp_duplex) {
+                ToolRow(Icons.Outlined.Flip, R.string.tool_duplex, R.string.tool_duplex_sub, onClick = openDuplex)
+                ToolRow(Icons.Outlined.Pin, R.string.test_duplex, R.string.test_duplex_sub) { vm.startDuplexCalibration(); openDuplex() }
             }
-            GroupTile(null, Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, Modifier.fillMaxWidth(), openHistory)
+            ToolSection(R.string.toolgrp_log) {
+                ToolRow(Icons.Outlined.History, R.string.tool_history, R.string.tool_history_sub, onClick = openHistory)
+            }
+            Spacer(Modifier.height(8.dp))
             Note(stringResource(R.string.tool_test_note))
         }
     }
 }
 
-/** The tools of one open group, as small squares two to a row. */
 @Composable
-private fun ToolActionGrid(items: List<ToolAction>) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { a ->
-                    Card(onClick = a.run, modifier = Modifier.weight(1f).height(112.dp), shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = if (a.highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Icon(a.icon, null, tint = MaterialTheme.colorScheme.primary)
-                            Column {
-                                Text(stringResource(a.title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(stringResource(a.sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+private fun FileToolButton(t: FileTool, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(MaterialTheme.shapes.large).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(t.icon, null, Modifier.size(23.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ToolSection(title: Int, rows: @Composable () -> Unit) {
+    SectionTitle(stringResource(title))
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 6.dp)) { rows() }
+    }
+}
+
+/** One tool in a section. [prints] marks the ones that send a page to the printer at once. */
+@Composable
+private fun ToolRow(icon: ImageVector, title: Int, sub: Int, prints: Boolean = false, highlight: Boolean = false, extra: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(if (highlight) scheme.primaryContainer else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(24.dp), tint = scheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        if (extra != null) { Spacer(Modifier.width(8.dp)); extra() }
+        Spacer(Modifier.width(8.dp))
+        Icon(if (prints) Icons.Outlined.Print else Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+    }
+}
+
+/** The four tanks as small columns, so the ink level is seen without opening its page. */
+@Composable
+private fun TankGlance(vm: AppViewModel) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val queue by vm.queue.collectAsStateWithLifecycle()
+    val p = settings.printers.firstOrNull { it.id == (queue.printerId ?: settings.defaultPrinterId) }
+    val left = rememberInkLeft(vm, p) ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        com.printrev.core.model.Tank.entries.forEach { t ->
+            Box(Modifier.size(7.dp, 26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(left.levels[t] ?: 0f).background(Color(android.graphics.Color.parseColor(tankHex(t)))))
             }
         }
     }
 }
 
-/** A square-ish tool tile: big tinted icon, title and one-line description. */
+/** A tool tile: tinted icon, title and a short description. */
 @Composable
-private fun ToolTile(icon: ImageVector, title: String, sub: String, modifier: Modifier, container: Color, content: Color, selected: Boolean = false, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = modifier.height(148.dp), shape = MaterialTheme.shapes.extraLarge,
-        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, content) else null,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
+private fun ToolTile(icon: ImageVector, title: String, sub: String, modifier: Modifier, container: Color, content: Color, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier.height(136.dp), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = container, contentColor = content)) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(content.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(24.dp))
-            }
+            Icon(icon, null, Modifier.size(30.dp))
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = content.copy(alpha = 0.8f))

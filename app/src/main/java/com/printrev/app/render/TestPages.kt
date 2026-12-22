@@ -89,8 +89,8 @@ object TestPages {
                 var cache: Triple<Int, Bitmap?, Bitmap?>? = null
                 Drawn(n, wMm, hMm) { c, i, w, h ->
                     val cached = cache?.takeIf { it.first == w } ?: Triple(w,
-                        style.logoUri?.let { CalChart.loadPhoto(context, Uri.parse(it), (w * 0.2f).toInt()) },
-                        style.signatureUri?.let { CalChart.loadPhoto(context, Uri.parse(it), (w * 0.25f).toInt()) }).also { cache = it }
+                        style.logoUri?.let { StampPainter.loadPicture(Uri.parse(it).path, (w * 0.4f).toInt()) },
+                        style.signatureUri?.let { StampPainter.loadPicture(Uri.parse(it).path, (w * 0.4f).toInt()) }?.let { StampPainter.cutOut(it, style.signInk, style.signCutOut) }).also { cache = it }
                     Templates.draw(c, name, w, h, wMm, hMm, sp, rtl, style, i, cached.second, cached.third)
                 }
             }

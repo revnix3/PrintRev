@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import com.printrev.core.color.ByteLut
 import com.printrev.core.duplex.PageRef
+import com.printrev.core.model.Stamp
 import com.printrev.core.layout.PlacedPage
 import com.printrev.core.layout.SheetFormat
 import com.printrev.core.layout.SideSpec
@@ -29,7 +30,7 @@ class SideRaster(
     private val rotate180: Boolean = false,
     private val mirror: Boolean = false,
     private val lut: ByteLut? = null,
-    private val watermark: String? = null,
+    private val watermark: Stamp? = null,
     private val bandHeight: Int = 256,
     private val maxSourcePx: Int = 4200,
 ) : PageRaster, Closeable {
@@ -142,15 +143,7 @@ class SideRaster(
             val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.GRAY; textSize = 3f * pxPerMm }
             canvas.drawText(l, fmt.printable.left.toFloat() + pxPerMm, fmt.printable.bottom.toFloat() - pxPerMm, t)
         }
-        watermark?.takeIf { it.isNotBlank() }?.let { text ->
-            val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(48, 120, 120, 120); textSize = min(widthPx, heightPx) / 8f; textAlign = Paint.Align.CENTER; isFakeBoldText = true
-            }
-            canvas.save()
-            canvas.rotate(-35f, widthPx / 2f, heightPx / 2f)
-            canvas.drawText(text, widthPx / 2f, heightPx / 2f, t)
-            canvas.restore()
-        }
+        watermark?.let { StampPainter.draw(canvas, widthPx.toFloat(), heightPx.toFloat(), pxPerMm, it) }
     }
 
     /** Whole side as one bitmap (used for JPEG/PDF output and previews), drawn directly at [scale]. */

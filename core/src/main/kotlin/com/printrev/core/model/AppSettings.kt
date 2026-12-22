@@ -14,6 +14,8 @@ data class AppSettings(
     val whatsNewSeen: Int = 0,
     /** The look the user gave each kind of ready-made page, by kind id. */
     val templateStyles: Map<String, TemplateStyle> = emptyMap(),
+    /** The watermark last used in the file tools, so its look need not be set again. */
+    val lastStamp: Stamp? = null,
     val printers: List<SavedPrinter> = emptyList(),
     val defaultPrinterId: String? = null,
     val paperPaths: List<PaperPathProfile> = emptyList(),

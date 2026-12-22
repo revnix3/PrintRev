@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import com.printrev.core.model.LineStyle
+import com.printrev.core.model.SignDate
 import com.printrev.core.model.TemplateStyle
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -223,8 +224,42 @@ object Templates {
             val x = if (atRight) W - 10f - dw else 10f
             c.drawBitmap(b, null, RectF(x * k, top * k, (x + dw) * k, (top + dh) * k), Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        logo?.let { place(it, 36f, 14f, 4f, endSide = true) }
-        signature?.let { place(it, 48f, 18f, H - 26f, endSide = true) }
+        logo?.let { place(it, style.logoMm, style.logoMm * 0.5f, 4f, endSide = true) }
+        if (style.hasSignature) signatureBlock(c, k, W, H, rtl, style, signature)
+    }
+
+    /** The signature with, as asked for, a line, a name, a role and a date under it, built up from the bottom. */
+    private fun signatureBlock(c: Canvas, k: Float, W: Float, H: Float, rtl: Boolean, st: TemplateStyle, sign: Bitmap?) {
+        val w = st.signMm.coerceAtMost(W - 20f)
+        val fromLeft = if (rtl) 1f - st.signX else st.signX
+        val left = 10f + (W - 20f - w) * fromLeft
+        val mid = (left + w / 2) * k
+        val textMm = (w * 0.075f).coerceIn(2.6f, 5f)
+        var y = H - st.signBottomMm
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = textMm * k; color = 0xFF3A3833.toInt() }
+        fun words(s: String, bold: Boolean) {
+            text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            // A long name shrinks to the width of the block instead of running past the edge.
+            text.textSize = textMm * k * minOf(1f, w * k / text.apply { textSize = textMm * k }.measureText(s).coerceAtLeast(1f))
+            c.drawText(s, mid, (y - textMm * 0.25f) * k, text); y -= textMm * 1.45f
+        }
+        when (st.signDate) {
+            SignDate.TODAY -> words(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date()), false)
+            SignDate.BLANK -> { words("        /        /        ", false) }
+            SignDate.NONE -> Unit
+        }
+        if (st.signRole.isNotBlank()) words(st.signRole, false)
+        if (st.signName.isNotBlank()) words(st.signName, true)
+        if (st.signLine) {
+            c.drawLine(left * k, y * k, (left + w) * k, y * k, line(0xFF3A3833.toInt(), maxOf(1f, 0.3f * k)))
+            y -= 1f
+        }
+        if (sign != null) {
+            val s = minOf(w / sign.width, w * 0.6f / sign.height)
+            val dw = sign.width * s; val dh = sign.height * s
+            val x = left + (w - dw) / 2
+            c.drawBitmap(sign, null, RectF(x * k, (y - dh) * k, (x + dw) * k, y * k), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (st.signOpacity * 255).toInt() })
+        }
     }
 
     /** [color] moved [amount] of the way to white. */

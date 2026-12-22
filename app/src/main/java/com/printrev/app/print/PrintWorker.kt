@@ -255,7 +255,7 @@ class PrintWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val picks = listOf(0, all.size / 2, all.size - 1).filter { it in all.indices }.distinct()
         var c0 = 0.0; var m0 = 0.0; var y0 = 0.0; var k0 = 0.0
         for (i in picks) {
-            val raster = com.printrev.app.render.SideRaster(all[i], job.fmt, { job.docs[it] }, false, job.settings.mirror, job.lut, job.settings.watermarkText, maxSourcePx = 400)
+            val raster = com.printrev.app.render.SideRaster(all[i], job.fmt, { job.docs[it] }, false, job.settings.mirror, job.lut, job.settings.stamp, maxSourcePx = 400)
             val bmp = raster.toBitmap(minOf(1f, 160f / maxOf(job.fmt.widthPx, job.fmt.heightPx)))
             raster.close()
             val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
