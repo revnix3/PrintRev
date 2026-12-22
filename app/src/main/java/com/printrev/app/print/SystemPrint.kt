@@ -86,7 +86,7 @@ object SystemPrint {
                     if (pages.none { (it == AndroidPageRange.ALL_PAGES) || i in it.start..it.end }) continue
                     if (cancel.isCanceled) { cb.onWriteCancelled(); return }
                     val page = pdf.startPage(i)
-                    val raster = SideRaster(sides[i], f, { docs[it] }, false, settings.mirror, null, settings.watermarkText)
+                    val raster = SideRaster(sides[i], f, { docs[it] }, false, settings.mirror, null, settings.stamp)
                     val bmp = raster.toBitmap()
                     raster.close()
                     val c = page.canvas

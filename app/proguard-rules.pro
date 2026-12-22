@@ -12,3 +12,9 @@
 -keep class com.hp.jipp.** { *; }
 -dontwarn com.hp.jipp.**
 -dontwarn org.slf4j.**
+
+# ONNX Runtime calls back into its Java classes from native code.
+-keep class ai.onnxruntime.** { *; }
+
+# pdfbox-android: JPEG 2000 support is an optional extra library that PrintRev does not ship.
+-dontwarn com.gemalto.jp2.**

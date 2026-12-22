@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -91,7 +92,36 @@ sealed class Page {
     object History : Page()
     object Templates : Page()
     object InkTanks : Page()
+    data class Files(val tool: FileTool) : Page()
+    data class Translate(val uri: String? = null) : Page()
+    data class Reader(val uri: String? = null, val back: Page? = null) : Page()
+    data class EditDone(val itemId: String) : Page()
     data class Editor(val itemId: String) : Page()
+
+    companion object {
+        /** Keeps the open page through a rotation or when Android reclaims the app in the background. */
+        val Saver = androidx.compose.runtime.saveable.Saver<androidx.compose.runtime.MutableState<Page?>, String>(
+            save = { s -> when (val p = s.value) {
+                null -> "-"
+                Duplex -> "duplex"; Color -> "color"; History -> "history"; Templates -> "templates"; InkTanks -> "tanks"
+                is Files -> "files|" + p.tool.name
+                is JobSettings -> "job|" + p.itemId.orEmpty()
+                is Translate -> "translate|" + p.uri.orEmpty()
+                is Reader -> "reader|" + p.uri.orEmpty()
+                is EditDone -> "done|" + p.itemId
+                is Editor -> "editor|" + p.itemId
+            } },
+            restore = { v ->
+                val arg = v.substringAfter('|', "").ifEmpty { null }
+                mutableStateOf(when (v.substringBefore('|')) {
+                    "duplex" -> Duplex; "color" -> Color; "history" -> History; "templates" -> Templates; "tanks" -> InkTanks; "files" -> arg?.let { a -> FileTool.entries.firstOrNull { it.name == a } }?.let { Files(it) }
+                    "job" -> JobSettings(arg); "translate" -> Translate(arg); "reader" -> Reader(arg)
+                    "done" -> arg?.let { EditDone(it) }; "editor" -> arg?.let { Editor(it) }
+                    else -> null
+                })
+            },
+        )
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -129,7 +159,8 @@ class MainActivity : ComponentActivity() {
             )
             Intent.ACTION_SEND_MULTIPLE ->
                 (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)) ?: emptyList()
-            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            // "Open with PrintRev" is for reading: the file opens in the reader and is not queued.
+            Intent.ACTION_VIEW -> { intent.data?.let { vm.openInReader(it) }; return }
             else -> emptyList()
         }
         if (uris.isNotEmpty()) vm.addUris(uris, copy = true)
@@ -150,7 +181,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
     val scope = rememberCoroutineScope()
     val tab = Tab.entries[pager.currentPage]
     fun goTo(t: Tab) { scope.launch { pager.animateScrollToPage(t.ordinal) } }
-    var page by remember { mutableStateOf<Page?>(null) }
+    var page by rememberSaveable(saver = Page.Saver) { mutableStateOf<Page?>(null) }
     var autoCamera by remember { mutableStateOf(false) }
     var nozzleHint by remember { mutableStateOf(false) }
     val action by vm.pendingAction.collectAsStateWithLifecycle()
@@ -174,6 +205,9 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
 
     BackHandler(enabled = page != null) { page = null }
 
+    val toRead by vm.toRead.collectAsStateWithLifecycle()
+    LaunchedEffect(toRead) { toRead?.let { page = Page.Reader(it); vm.consumeRead() } }
+
     val appSettings by vm.settings.collectAsStateWithLifecycle()
     if (appSettings.whatsNewSeen < com.printrev.app.BuildConfig.VERSION_CODE) WhatsNewDialog {
         vm.updateAppSettings { it.copy(whatsNewSeen = com.printrev.app.BuildConfig.VERSION_CODE) }
@@ -194,6 +228,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
     }
 
     // Pages slide in from the reading end (right in Arabic) and fade back to the tabs.
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = page,
         contentKey = { it?.javaClass?.name ?: "tabs" },
@@ -211,7 +246,13 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
             Page.History -> HistoryScreen(vm) { page = null }
             Page.Templates -> TemplatesScreen(vm) { page = null }
             Page.InkTanks -> InkTanksScreen(vm) { page = null }
-            is Page.Editor -> EditorScreen(vm, p.itemId) { page = null }
+            is Page.Files -> FilesScreen(vm, p.tool) { page = null }
+            is Page.Translate -> TranslateScreen(vm, p.uri?.let(android.net.Uri::parse), onClose = { page = null },
+                openReader = { u -> page = Page.Reader(u.toString(), back = p) })
+            is Page.Reader -> com.printrev.app.reader.ReaderScreen(vm, p.uri, onClose = { page = p.back },
+                openTranslate = { u -> page = Page.Translate(u.toString()) })
+            is Page.Editor -> EditorScreen(vm, p.itemId) { page = if (vm.isLoose(p.itemId)) Page.EditDone(p.itemId) else null }
+            is Page.EditDone -> EditDoneScreen(vm, p.itemId, onClose = { vm.dropLoose(p.itemId); page = null }, editAgain = { page = Page.Editor(p.itemId) })
             null -> androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             ) {
@@ -244,7 +285,6 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                     Scaffold(
                         modifier = Modifier.weight(1f),
                         containerColor = Color.Transparent,
-                        snackbarHost = { SnackbarHost(snackbar) },
                         bottomBar = {
                             if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)) {
                                 items.forEach { n ->
@@ -265,7 +305,7 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                                     Tab.SCAN -> ScanScreen(vm, scanVm, m, openDuplex = { page = Page.Duplex }, openPrinters = { goTo(Tab.PRINTERS) },
                                         autoCamera = autoCamera, onAutoCameraDone = { autoCamera = false })
                                     Tab.PRINTERS -> PrintersScreen(vm, m)
-                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openScan = { goTo(Tab.SCAN) }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks })
+                                    Tab.TOOLS -> ToolsScreen(vm, m, openDuplex = { page = Page.Duplex }, openColor = { page = Page.Color }, openHistory = { page = Page.History }, openTemplates = { page = Page.Templates }, highlightNozzle = nozzleHint, openInkTanks = { page = Page.InkTanks }, openEditor = { page = Page.Editor(it) }, openFiles = { page = Page.Files(it) }, openTranslate = { page = Page.Translate() }, openReader = { page = Page.Reader() })
                                     Tab.SETTINGS -> SettingsScreen(vm, m)
                                 }
                             }
@@ -274,6 +314,9 @@ fun App(vm: AppViewModel, scanVm: com.printrev.app.scan.ScanViewModel, leaves: B
                 }
             }
         }
+    }
+    // Above every page, so a message from a tool is seen where it happened; clear of the bottom bars.
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
     }
 }
 

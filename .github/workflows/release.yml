@@ -52,7 +52,7 @@ jobs:
           echo "PRINTREV_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Unit tests
-        run: ./gradlew --no-daemon :core:test :ipp:test :scan:test
+        run: ./gradlew --no-daemon :core:test :ipp:test :scan:test :translate:test
 
       - name: Release APK
         env:
@@ -61,21 +61,24 @@ jobs:
           PRINTREV_KEY_PASSWORD: ${{ secrets.PRINTREV_KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Name, verify and checksum the APK
+      - name: Name, verify and checksum the APKs
         id: apk
         run: |
           version="${GITHUB_REF_NAME#v}"
-          src=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          out="PrintRev-$version.apk"
-          cp "$src" "$out"
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          "$apksigner" verify --print-certs "$out" | tee signing.txt
-          if grep -q "CN=Android Debug" signing.txt; then
-            echo "::error::The APK is signed with the debug key. Not publishing."
-            exit 1
-          fi
-          sha256sum "$out" > "$out.sha256"
-          echo "file=$out" >> "$GITHUB_OUTPUT"
+          : > SHA256SUMS
+          # app-universal-release.apk runs on every phone; the others are smaller, one per processor type.
+          for src in app/build/outputs/apk/release/*.apk; do
+            abi=$(basename "$src" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            if [ "$abi" = "universal" ] || [ "$abi" = "app-release.apk" ]; then out="PrintRev-$version.apk"; else out="PrintRev-$version-$abi.apk"; fi
+            cp "$src" "$out"
+            "$apksigner" verify --print-certs "$out" | tee signing.txt
+            if grep -q "CN=Android Debug" signing.txt; then
+              echo "::error::$out is signed with the debug key. Not publishing."
+              exit 1
+            fi
+            sha256sum "$out" >> SHA256SUMS
+          done
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Release notes from the changelog
@@ -90,8 +93,8 @@ jobs:
           name: PrintRev ${{ steps.apk.outputs.version }}
           body_path: release-notes.md
           files: |
-            ${{ steps.apk.outputs.file }}
-            ${{ steps.apk.outputs.file }}.sha256
+            PrintRev-*.apk
+            SHA256SUMS
 
       - name: Remove the keystore
         if: always()

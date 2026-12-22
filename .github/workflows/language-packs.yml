@@ -1,0 +1,44 @@
+name: Language packs
+
+# Run by hand (Actions → Language packs → Run workflow), or push to the "language-packs" branch.
+# Builds the offline translation and text-reader packs from Hugging Face and puts them on the
+# "models-1" release, where the app downloads them.
+on:
+  push:
+    branches: [language-packs]
+  workflow_dispatch:
+    inputs:
+      packs:
+        description: "Pack ids separated by spaces (empty = the accurate translation packs)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    # One pack failing to build must not hold back the others.
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        group: ["hq-en-ar hq-ar-en", "hq-en-fr hq-fr-en hq-en-de hq-de-en", "hq-en-es hq-es-en hq-en-it hq-it-en", "hq-en-tr hq-tr-en hq-en-ru hq-ru-en", "hq-en-zh hq-zh-en hq-en-fa hq-fa-en", "hq-en-ur hq-ur-en"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml numpy onnx onnxruntime
+      - name: Build packs
+        run: python3 tools/build_language_packs.py out ${{ github.event.inputs.packs || matrix.group }}
+      - name: Upload to the models-1 release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view models-1 >/dev/null 2>&1 || gh release create models-1 --latest=false \
+            --title "Language packs" \
+            --notes "Offline translation and text-reader packs for PrintRev. The app downloads these by itself: Tools → Translate → Language store. quickmt models (CC-BY-4.0), OPUS-MT models (CC-BY-4.0, University of Helsinki) and PaddleOCR readers (Apache-2.0)."
+          gh release upload models-1 out/*.zip --clobber

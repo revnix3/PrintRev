@@ -84,7 +84,12 @@ class PrinterDiscovery(private val context: Context) {
     private fun pump() {
         if (!resolving.compareAndSet(false, true)) return
         val next = resolveQueue.poll()
-        if (next == null) { resolving.set(false); return }
+        if (next == null) {
+            resolving.set(false)
+            // One may have arrived between the empty look and the flag: look again.
+            if (resolveQueue.isNotEmpty()) pump()
+            return
+        }
         try {
             nsd.resolveService(next, object : NsdManager.ResolveListener {
                 override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) { resolving.set(false); pump() }
@@ -93,7 +98,7 @@ class PrinterDiscovery(private val context: Context) {
                     resolving.set(false); pump()
                 }
             })
-        } catch (e: Exception) { resolving.set(false) }
+        } catch (e: Exception) { resolving.set(false); pump() }
     }
 
     @Suppress("DEPRECATION")

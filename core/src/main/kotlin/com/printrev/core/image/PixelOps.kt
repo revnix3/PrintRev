@@ -93,3 +93,59 @@ object PixelOps {
         return (1.0 / fit).toFloat()
     }
 }
+
+/**
+ * Fills the pixels under [mask] from their surroundings, ring by ring from the edge inwards, then
+ * softens the filled patch. Meant for lifting a stain, a stamp or a word off paper or a plain
+ * background; busy photos get a smooth patch rather than invented detail.
+ */
+object Inpaint {
+    fun fill(px: IntArray, w: Int, h: Int, mask: BooleanArray) {
+        var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+        for (y in 0 until h) for (x in 0 until w) if (mask[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+        if (x1 < 0) return
+        val known = BooleanArray(w * h) { !mask[it] }
+        val wantR = FloatArray(w * h); val wantG = FloatArray(w * h); val wantB = FloatArray(w * h)
+        val ring = ArrayList<Int>()
+        while (true) {
+            ring.clear()
+            for (y in y0..y1) for (x in x0..x1) {
+                val i = y * w + x
+                if (known[i]) continue
+                var r = 0f; var g = 0f; var b = 0f; var n = 0f
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    val xx = x + dx; val yy = y + dy
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+                    val j = yy * w + xx
+                    if (!known[j]) continue
+                    val k = if (dx == 0 || dy == 0) 1f else 0.7f
+                    val c = px[j]
+                    r += ((c shr 16) and 255) * k; g += ((c shr 8) and 255) * k; b += (c and 255) * k; n += k
+                }
+                if (n > 0f) { wantR[i] = r / n; wantG[i] = g / n; wantB[i] = b / n; ring.add(i) }
+            }
+            if (ring.isEmpty()) break
+            for (i in ring) {
+                px[i] = (px[i] and 0xFF000000.toInt()) or (wantR[i].roundToInt().coerceIn(0, 255) shl 16) or (wantG[i].roundToInt().coerceIn(0, 255) shl 8) or wantB[i].roundToInt().coerceIn(0, 255)
+                known[i] = true
+            }
+        }
+        // Two soft passes inside the patch hide the rings.
+        repeat(2) {
+            val src = px.copyOf()
+            for (y in y0..y1) for (x in x0..x1) {
+                val i = y * w + x
+                if (!mask[i]) continue
+                var r = 0; var g = 0; var b = 0; var n = 0
+                for (dy in -2..2) for (dx in -2..2) {
+                    val xx = x + dx; val yy = y + dy
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+                    val c = src[yy * w + xx]
+                    r += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255; n++
+                }
+                px[i] = (px[i] and 0xFF000000.toInt()) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+            }
+        }
+    }
+}

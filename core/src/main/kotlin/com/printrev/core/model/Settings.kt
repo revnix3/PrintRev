@@ -62,7 +62,9 @@ data class PrintSettings(
     /** Photo grid: cell size in mm (e.g. 35x45 passport). */
     val photoCellWidthMm: Double = 35.0,
     val photoCellHeightMm: Double = 45.0,
+    /** Plain watermark words from before 0.11; [watermark] wins when it is set. */
     val watermarkText: String? = null,
+    val watermark: Stamp? = null,
     val pageNumbers: Boolean = false,
     val mirror: Boolean = false,
     /** Hand placement: extra zoom on top of the scale mode (1.0 = none). */
@@ -71,6 +73,8 @@ data class PrintSettings(
     val placeOffsetXmm: Double = 0.0,
     val placeOffsetYmm: Double = 0.0,
 ) {
+    /** The watermark to print, if any. */
+    val stamp: Stamp? get() = (watermark ?: watermarkText?.let { Stamp(text = it) })?.takeUnless { it.isEmpty }
     val hasHandPlacement: Boolean get() = placeZoom != 1.0 || placeOffsetXmm != 0.0 || placeOffsetYmm != 0.0
 
     fun normalized(): PrintSettings = copy(
@@ -105,6 +109,11 @@ data class SavedPrinter(
     val scannerCheckedAt: Long = 0,
     /** Last known level of each tank (refill, photo or set by hand); the ink estimate counts from these. */
     val tankReadings: List<TankReading> = emptyList(),
+    /**
+     * How much more (or less) ink this printer really uses than the estimate says, learned per tank each
+     * time a measured level replaces an estimated one. 1 = exactly as estimated.
+     */
+    val inkFactors: Map<Tank, Float> = emptyMap(),
     /** This printer's own starting settings for new jobs (paper, type, quality...), or null to use the app's defaults. */
     val defaultSettings: PrintSettings? = null,
 ) {

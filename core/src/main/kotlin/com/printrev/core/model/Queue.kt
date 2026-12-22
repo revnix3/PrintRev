@@ -51,12 +51,15 @@ data class HistoryEntry(
     val ok: Boolean,
     /** Ink the job used, in pages of the bottle-yield standard (5 % cover) per ink; null for older entries. */
     val ink: InkUse? = null,
+    /** True when [ink] already allows for the paper size, paper type and quality (since 0.11). */
+    val inkByPaper: Boolean = false,
 )
 
 /** Ink used by a job per tank, counted in "standard pages" (one = one side with 5 % of that ink). */
 @Serializable
 data class InkUse(val k: Double = 0.0, val c: Double = 0.0, val m: Double = 0.0, val y: Double = 0.0) {
     operator fun plus(o: InkUse) = InkUse(k + o.k, c + o.c, m + o.m, y + o.y)
+    operator fun times(f: Double) = InkUse(k * f, c * f, m * f, y * f)
     fun of(tank: Tank): Double = when (tank) { Tank.K -> k; Tank.C -> c; Tank.M -> m; Tank.Y -> y }
 }
 

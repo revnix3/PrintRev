@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "PrintRev"
-include(":core", ":ipp", ":scan", ":app")
+include(":core", ":ipp", ":scan", ":translate", ":app")

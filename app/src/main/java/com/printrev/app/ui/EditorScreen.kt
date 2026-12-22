@@ -95,6 +95,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.printrev.app.R
 import com.printrev.app.render.EditPipeline
 import com.printrev.app.render.MarkKind
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.roundToInt
 import com.printrev.app.render.TextFont
 import com.printrev.core.scan.DocFilter
 import com.printrev.app.render.EditState
@@ -116,7 +121,8 @@ private val inks = listOf(0xFF111114.toInt(), 0xFFFFFFFF.toInt(), 0xFFC8102E.toI
 @Composable
 fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
     val queue by vm.queue.collectAsStateWithLifecycle()
-    val item = queue.items.firstOrNull { it.id == itemId }
+    val loose by vm.loose.collectAsStateWithLifecycle()
+    val item = queue.items.firstOrNull { it.id == itemId } ?: loose.firstOrNull { it.id == itemId }
     if (item == null) { LaunchedEffect(Unit) { onClose() }; return }
     val pages = (item.pageCount ?: 1).coerceAtLeast(1)
     var page by remember { mutableIntStateOf(0) }
@@ -146,15 +152,17 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
     // Shadows, sharpening, filters and the vignette work on the pixels, so the preview is made on a
     // smaller copy in the background; plain colour changes stay on the GPU.
     val detailed by produceState<Bitmap?>(null, cropped, e.hasDetail, e.shadows, e.highlights, e.sharpen, e.vignette, e.filter,
-        e.brightness, e.contrast, e.saturation, e.warmth) {
+        e.brightness, e.contrast, e.saturation, e.warmth, e.heals) {
         val c = cropped
         value = if (c == null || !e.hasDetail) null else withContext(Dispatchers.Default) {
             kotlinx.coroutines.delay(60)
+            val healed = if (e.heals.isEmpty()) c else EditPipeline.heal(c, e.heals)
             val k = minOf(1f, 1100f / maxOf(c.width, c.height))
             val out = Bitmap.createBitmap((c.width * k).toInt().coerceAtLeast(1), (c.height * k).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
             if (e.hasColor) p.colorFilter = android.graphics.ColorMatrixColorFilter(e.colorMatrix())
-            android.graphics.Canvas(out).apply { drawColor(android.graphics.Color.WHITE); scale(k, k); drawBitmap(c, 0f, 0f, p) }
+            android.graphics.Canvas(out).apply { drawColor(android.graphics.Color.WHITE); scale(k, k); drawBitmap(healed, 0f, 0f, p) }
+            if (healed !== c) healed.recycle()
             EditPipeline.detail(out, e)
             out
         }
@@ -220,7 +228,15 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
                             Tool.CROP -> CropOverlay(e, onStart = { mark() }, onChange = { e = it })
                             Tool.TURN -> StraightenGrid()
                             else -> MarksOverlay(e, tool, ink, penWidth, markKind, selectedText,
-                                onStroke = { commit(e.copy(strokes = e.strokes + it)) },
+                                onStroke = { commit(if (it.kind == MarkKind.ERASE) e.copy(heals = e.heals + it) else e.copy(strokes = e.strokes + it)) },
+                                onTransformStart = { mark() },
+                                onTransform = { pan, zoom, rot ->
+                                    if (selectedText in e.texts.indices) e = e.copy(texts = e.texts.toMutableList().also { l ->
+                                        val t = l[selectedText]
+                                        l[selectedText] = t.copy(x = (t.x + pan.x).coerceIn(0f, 1f), y = (t.y + pan.y).coerceIn(0f, 1f),
+                                            size = (t.size * zoom).coerceIn(0.012f, 0.4f), rotation = ((t.rotation + rot + 540f) % 360f) - 180f)
+                                    })
+                                },
                                 onSelectText = { selectedText = it },
                                 onMoveText = { x, y -> if (selectedText in e.texts.indices) commit(e.copy(texts = e.texts.toMutableList().also { l -> l[selectedText] = l[selectedText].copy(x = x, y = y) })) })
                         }
@@ -326,7 +342,7 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextFont.entries.forEach { f ->
                                         FilterChip(selected = cur.font == f, onClick = { upd { it.copy(font = f) } }, label = {
-                                            Text(stringResource(when (f) { TextFont.SANS -> R.string.ed_font_sans; TextFont.SERIF -> R.string.ed_font_serif; TextFont.MONO -> R.string.ed_font_mono }))
+                                            Text(fontLabel(f))
                                         })
                                     }
                                     FilterChip(selected = cur.bold, onClick = { upd { it.copy(bold = !it.bold) } }, label = { Text(stringResource(R.string.ed_bold)) })
@@ -337,8 +353,10 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
                             if (selectedText in e.texts.indices) {
                                 val sz = e.texts[selectedText].size
                                 Text(stringResource(R.string.ed_text_size), style = MaterialTheme.typography.labelMedium)
-                                Slider(sz, onValueChange = { v -> e = e.copy(texts = e.texts.toMutableList().also { l -> l[selectedText] = l[selectedText].copy(size = v) }) },
-                                    valueRange = 0.02f..0.2f)
+                                Slider(sz.coerceIn(0.012f, 0.4f), onValueChange = { v -> e = e.copy(texts = e.texts.toMutableList().also { l -> l[selectedText] = l[selectedText].copy(size = v) }) },
+                                    valueRange = 0.012f..0.4f)
+                                EdSlider(stringResource(R.string.ed_text_rotate), e.texts[selectedText].rotation / 180f, { mark() }, format = { "%+d°".format((it * 180).toInt()) }) { v ->
+                                    e = e.copy(texts = e.texts.toMutableList().also { l -> l[selectedText] = l[selectedText].copy(rotation = (v * 180f).let { r -> if (abs(r % 90f) < 3f) (r / 90f).roundToInt() * 90f else r }) }) }
                             }
                             Hint(stringResource(R.string.ed_text_hint))
                         }
@@ -351,7 +369,7 @@ fun EditorScreen(vm: AppViewModel, itemId: String, onClose: () -> Unit) {
                             InkRow(ink) { ink = it }
                             Text(stringResource(R.string.ed_pen_width), style = MaterialTheme.typography.labelMedium)
                             Slider(penWidth, { penWidth = it }, valueRange = 0.003f..0.04f)
-                            Hint(stringResource(R.string.ed_draw_hint))
+                            Hint(stringResource(if (markKind == MarkKind.ERASE) R.string.ed_erase_hint else R.string.ed_draw_hint))
                         }
                     }
                 }
@@ -444,25 +462,34 @@ private fun CropOverlay(e: EditState, onStart: () -> Unit, onChange: (EditState)
 private fun MarksOverlay(
     e: EditState, tool: Tool, ink: Int, penWidth: Float, kind: MarkKind, selected: Int,
     onStroke: (Stroke) -> Unit, onSelectText: (Int) -> Unit, onMoveText: (Float, Float) -> Unit,
+    onTransformStart: () -> Unit, onTransform: (Offset, Float, Float) -> Unit,
 ) {
+    val tStart by rememberUpdatedState(onTransformStart)
+    val tMove by rememberUpdatedState(onTransform)
     val stroke by rememberUpdatedState(onStroke)
     val moveText by rememberUpdatedState(onMoveText)
     val selectText by rememberUpdatedState(onSelectText)
     val texts by rememberUpdatedState(e.texts)
     val sel by rememberUpdatedState(selected)
-    var live by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
-    val freehand = kind == MarkKind.PEN || kind == MarkKind.MARKER
+    // Appending to a state list keeps long strokes smooth; a new list per move would copy every point.
+    val live = remember { mutableStateListOf<Pair<Float, Float>>() }
+    val freehand = kind !in setOf(MarkKind.LINE, MarkKind.ARROW, MarkKind.RECT, MarkKind.OVAL)
     val input = when (tool) {
         Tool.DRAW -> Modifier.pointerInput(ink, penWidth, kind) {
             detectDragGestures(
-                onDragStart = { p -> live = listOf(p.x / size.width to p.y / size.height) },
+                onDragStart = { p -> live.clear(); live.add(p.x / size.width to p.y / size.height) },
                 onDrag = { ch, _ ->
                     ch.consume(); val p = ch.position
                     val pt = (p.x / size.width).coerceIn(0f, 1f) to (p.y / size.height).coerceIn(0f, 1f)
-                    live = if (freehand) live + pt else listOf(live.first(), pt)
+                    if (!freehand) { if (live.size > 1) live.removeAt(live.size - 1); live.add(pt) }
+                    else {
+                        // Skip points closer than about a pixel: fewer points, smoother curves.
+                        val last = live.last()
+                        if (abs(last.first - pt.first) * size.width + abs(last.second - pt.second) * size.height > 1.5f) live.add(pt)
+                    }
                 },
-                onDragEnd = { if (live.isNotEmpty()) stroke(Stroke(live, ink, penWidth, kind)); live = emptyList() },
-                onDragCancel = { live = emptyList() },
+                onDragEnd = { if (live.isNotEmpty()) stroke(Stroke(live.toList(), ink, penWidth, kind)); live.clear() },
+                onDragCancel = { live.clear() },
             )
         }.pointerInput(ink, penWidth, kind, "tap") {
             detectTapGestures { p -> if (freehand) stroke(Stroke(listOf(p.x / size.width to p.y / size.height), ink, penWidth, kind)) }
@@ -477,21 +504,34 @@ private fun MarksOverlay(
                 if (hit != null && hit != sel) selectText(hit) else moveText(x, y)
             }
         }.pointerInput(Unit) {
-            detectDragGestures { ch, _ ->
-                ch.consume()
-                if (sel in texts.indices) moveText((ch.position.x / size.width).coerceIn(0f, 1f), (ch.position.y / size.height).coerceIn(0f, 1f))
+            // One finger moves the picked text, two fingers also resize and turn it.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                if (sel in texts.indices) tStart()
+            }
+        }.pointerInput(Unit) {
+            detectTransformGestures { _, pan, zoom, rot ->
+                if (sel in texts.indices) tMove(Offset(pan.x / size.width, pan.y / size.height), zoom, rot)
             }
         }
         else -> Modifier
     }
     Canvas(Modifier.fillMaxSize().then(input)) {
         val w = size.width.toInt(); val h = size.height.toInt()
-        val shownState = if (live.isEmpty()) e else e.copy(strokes = e.strokes + Stroke(live, ink, penWidth, kind))
+        val shownState = if (live.isEmpty()) e else e.copy(strokes = e.strokes + Stroke(live.toList(), ink, penWidth, kind))
+        // Areas already marked for removal stay visible as a light red wash until the preview catches up.
         drawIntoCanvas { EditPipeline.drawMarks(it.nativeCanvas, w, h, shownState) }
         if (tool == Tool.TEXT && selected in e.texts.indices) {
             val t = e.texts[selected]
             val s = t.size * size.width
-            drawRect(Color.White, Offset(t.x * size.width - s * 2, t.y * size.height - s * 0.8f), Size(s * 4, s * 1.6f), style = DrawStroke(1.5.dp.toPx()))
+            val longest = t.text.split('\n').maxOf { it.length }.coerceAtLeast(2)
+            val lines = t.text.count { it == '\n' } + 1
+            val bw = s * 0.6f * longest + s; val bh = s * 1.3f * lines + s * 0.4f
+            rotate(t.rotation, Offset(t.x * size.width, t.y * size.height)) {
+                drawRect(Color.White, Offset(t.x * size.width - bw / 2, t.y * size.height - bh / 2), Size(bw, bh), style = DrawStroke(1.5.dp.toPx()))
+                drawRect(Color.Black.copy(alpha = 0.5f), Offset(t.x * size.width - bw / 2 - 1.5.dp.toPx(), t.y * size.height - bh / 2 - 1.5.dp.toPx()),
+                    Size(bw + 3.dp.toPx(), bh + 3.dp.toPx()), style = DrawStroke(1.dp.toPx()))
+            }
         }
     }
 }
@@ -510,8 +550,18 @@ private fun StraightenGrid() {
 private enum class AdjustTab(val label: Int) { LIGHT(R.string.ed_tab_light), COLOR(R.string.ed_tab_color), DETAIL(R.string.ed_tab_detail), FILTER(R.string.ed_tab_filter) }
 
 private fun markLabel(k: MarkKind) = when (k) {
-    MarkKind.PEN -> R.string.ed_mark_pen; MarkKind.MARKER -> R.string.ed_mark_marker; MarkKind.LINE -> R.string.ed_mark_line
+    MarkKind.PEN -> R.string.ed_mark_pen; MarkKind.PENCIL -> R.string.ed_mark_pencil; MarkKind.CALLIGRAPHY -> R.string.ed_mark_calligraphy
+    MarkKind.MARKER -> R.string.ed_mark_marker; MarkKind.SPRAY -> R.string.ed_mark_spray; MarkKind.LINE -> R.string.ed_mark_line
     MarkKind.ARROW -> R.string.ed_mark_arrow; MarkKind.RECT -> R.string.ed_mark_rect; MarkKind.OVAL -> R.string.ed_mark_oval
+    MarkKind.ERASE -> R.string.ed_mark_erase
+}
+
+@Composable
+internal fun fontLabel(f: TextFont) = when (f) {
+    TextFont.SANS -> stringResource(R.string.ed_font_sans); TextFont.SERIF -> stringResource(R.string.ed_font_serif)
+    TextFont.MONO -> stringResource(R.string.ed_font_mono)
+    TextFont.PLEX -> "Plex"; TextFont.NASKH -> stringResource(R.string.font_naskh); TextFont.TAJAWAL -> stringResource(R.string.font_tajawal)
+    TextFont.LEMONADA -> stringResource(R.string.font_lemonada); TextFont.MARHEY -> stringResource(R.string.font_marhey)
 }
 
 @Composable

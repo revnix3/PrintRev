@@ -58,16 +58,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One-line messages for a snackbar: a string resource key plus an optional detail. */
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> get() = _message
-    fun consumeMessage() { _message.value = null }
-    private fun say(key: String, detail: String? = null) { _message.value = UiMessage(key, detail) }
+    private val waitingMessages = ArrayDeque<UiMessage>()
+    /** The shown message is done: bring up the next one, if several came at once. */
+    fun consumeMessage() = synchronized(waitingMessages) { _message.value = waitingMessages.removeFirstOrNull() }
+    private fun say(key: String, detail: String? = null) = notify(UiMessage(key, detail))
     /** Lets other screens (the scan tab) show a message in the shared snackbar. */
-    fun notify(m: UiMessage) { _message.value = m }
+    fun notify(m: UiMessage) = synchronized(waitingMessages) {
+        when {
+            _message.value == null -> _message.value = m
+            _message.value != m && m !in waitingMessages && waitingMessages.size < 3 -> waitingMessages.addLast(m)
+        }
+    }
 
     /** Where a tile, the widget or a notification asked the app to go (see AppActions); the UI consumes it. */
     private val _pendingAction = MutableStateFlow<String?>(null)
     val pendingAction: StateFlow<String?> get() = _pendingAction
     fun requestAction(a: String) { _pendingAction.value = a }
     fun consumeAction() { _pendingAction.value = null }
+
+    /** A PDF another app asked PrintRev to open, on its way to the reader. */
+    private val _toRead = MutableStateFlow<String?>(null)
+    val toRead: StateFlow<String?> get() = _toRead
+    fun consumeRead() { _toRead.value = null }
+    fun openInReader(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val d = runCatching { com.printrev.app.reader.ReaderStore(getApplication()).add(uri) }.getOrNull()
+            withContext(Dispatchers.Main) { if (d != null) _toRead.value = d.uri else say("err_pdf_cannot_open") }
+        }
+    }
 
     // ---------------- printers ----------------
 
@@ -119,7 +137,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         c.settings.update { it.copy(defaultPrinterId = id) }
     }
 
-    /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
     /** The user just filled the tanks: the ink estimate starts again from full. */
     fun markInkRefilled(printerId: String) {
         setTankLevels(printerId, com.printrev.core.model.Tank.entries.associateWith { 1f }, com.printrev.core.model.TankSource.REFILL)
@@ -132,15 +149,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val add = levels.map { (t, v) -> com.printrev.core.model.TankReading(t, v.coerceIn(0f, 1f), now, source) }
         c.settings.update { st -> st.copy(printers = st.printers.map { p ->
             if (p.id != printerId) p
-            // Keep only the newest reading per tank: older ones no longer matter to the estimate.
-            else p.copy(tankReadings = (p.tankReadings.filter { r -> r.tank !in levels.keys } + add))
+            else {
+                // A level someone looked at tells how far off the estimate was, so the next one is closer.
+                val before = com.printrev.core.ink.InkEstimator.estimate(c.history.flow.value, p.name, p.tankReadings, st.inkPrices, p.inkFactors)
+                val learned = if (before == null || source == com.printrev.core.model.TankSource.REFILL) p.inkFactors else p.inkFactors + add.mapNotNull { r ->
+                    val start = p.tankReadings.filter { it.tank == r.tank }.maxByOrNull { it.at }?.level ?: return@mapNotNull null
+                    val thought = before.levels[r.tank] ?: return@mapNotNull null
+                    r.tank to com.printrev.core.ink.InkEstimator.learn(p.inkFactors[r.tank] ?: 1f, start, thought, r.level)
+                }
+                // Keep only the newest reading per tank: older ones no longer matter to the estimate.
+                p.copy(tankReadings = p.tankReadings.filter { r -> r.tank !in levels.keys } + add, inkFactors = learned)
+            }
         }) }
     }
 
+    /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
     fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
         // Per-job choices are not part of a printer's profile.
         val clean = s?.copy(copies = 1, pageRange = "", pageSubset = com.printrev.core.model.PageSubset.ALL, reverseOrder = false,
-            placeZoom = 1.0, placeOffsetXmm = 0.0, placeOffsetYmm = 0.0, watermarkText = null)?.normalized()
+            placeZoom = 1.0, placeOffsetXmm = 0.0, placeOffsetYmm = 0.0, watermarkText = null, watermark = null)?.normalized()
         c.settings.update { st -> st.copy(printers = st.printers.map { if (it.id == printerId) it.copy(defaultSettings = clean) else it }) }
         say(if (clean == null) "printer_defaults_cleared" else "printer_defaults_saved")
     }
@@ -190,8 +217,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- queue ----------------
 
-    /** Adds files from the picker or the share sheet. Shared files are copied so they stay readable. */
-    fun addUris(uris: List<Uri>, copy: Boolean) {
+    // Files opened for editing from Tools stay out of the print queue until the user adds them.
+    private val _loose = kotlinx.coroutines.flow.MutableStateFlow<List<QueueItem>>(emptyList())
+    val loose: StateFlow<List<QueueItem>> = _loose
+    fun isLoose(id: String) = _loose.value.any { it.id == id }
+    fun dropLoose(id: String) { _loose.value.firstOrNull { it.id == id }?.let { LocalCopies.delete(it.uri) }; _loose.value = _loose.value.filterNot { it.id == id } }
+    fun queueLoose(id: String) {
+        val item = _loose.value.firstOrNull { it.id == id } ?: return
+        _loose.value = _loose.value.filterNot { it.id == id }
+        c.queue.update { it.copy(items = it.items + item.copy(addedAt = System.currentTimeMillis())) }
+        say("tr_queued")
+    }
+
+    /** Opens one picked file for editing, outside the queue, and hands back its id (for "Edit a file" in Tools). */
+    fun addForEdit(uri: Uri, open: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val (name, mime) = describe(uri)
+            val kind = Documents.kindFor(mime, name)
+            try {
+                val stored = LocalCopies.copy(app, uri, name)
+                val pages = Documents.open(app, stored, kind, mime).use { it.pageCount }
+                val item = QueueItem(UUID.randomUUID().toString(), stored.toString(), name, mime ?: "", kind, pages, addedAt = System.currentTimeMillis())
+                _loose.value = _loose.value + item
+                withContext(Dispatchers.Main) { open(item.id) }
+            } catch (e: DocumentException) {
+                withContext(Dispatchers.Main) { say("err_" + e.key, name) }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_cannot_open", name) }
+            }
+        }
+    }
+
+    /** Runs a file tool off the main thread and reports the outcome in the snackbar. */
+    fun runFileTool(work: suspend () -> String, done: () -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val key = try { work() } catch (e: com.printrev.app.files.PdfToolException) { "err_" + e.key }
+                catch (e: OutOfMemoryError) { "err_pdf_too_big" } catch (e: Exception) { "err_pdf_cannot_open" }
+            withContext(Dispatchers.Main) { say(key); done() }
+        }
+    }
+
+    /** Adds files from the picker or the share sheet. Shared files are copied so they stay readable. [done] is said once they are in. */
+    fun addUris(uris: List<Uri>, copy: Boolean, done: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             val added = mutableListOf<QueueItem>()
@@ -211,7 +279,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.Main) { say("err_cannot_open", name) }
                 }
             }
-            if (added.isNotEmpty()) c.queue.update { it.copy(items = it.items + added) }
+            if (added.isNotEmpty()) {
+                c.queue.update { it.copy(items = it.items + added) }
+                if (done != null) withContext(Dispatchers.Main) { say(done) }
+            }
         }
     }
 
@@ -265,7 +336,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Copies a picked logo or signature into the app (shrunk, as PNG) and returns its file:// address. */
     suspend fun keepTemplateImage(src: Uri, name: String): String? = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
-        val bmp = com.printrev.app.render.CalChart.loadPhoto(app, src, 900) ?: return@withContext null
+        // PNG and WebP keep their see-through parts; other pictures go through the photo loader, which turns them upright.
+        val clear = app.contentResolver.getType(src) in setOf("image/png", "image/webp")
+        val bmp = (if (clear) runCatching { app.contentResolver.openInputStream(src)?.use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()?.let { b ->
+            val k = 1400f / maxOf(b.width, b.height)
+            if (k >= 1f) b else Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)
+        } else null) ?: com.printrev.app.render.CalChart.loadPhoto(app, src, 1400) ?: return@withContext null
         val dir = java.io.File(app.filesDir, "template_assets").apply { mkdirs() }
         val f = java.io.File(dir, "${name}_${System.currentTimeMillis()}.png")
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -347,7 +423,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 f.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 94, it) }
                 out.recycle()
                 val uri = Uri.fromFile(f).toString()
-                if (item.kind == SourceKind.IMAGE) {
+                if (isLoose(item.id)) {
+                    // Opened from Tools: the edit replaces the loose copy and waits for the user's choice.
+                    val old = item.uri
+                    val name = item.displayName.substringBeforeLast('.') + (if (item.kind == SourceKind.IMAGE) "" else " (${page + 1})") + ".jpg"
+                    _loose.value = _loose.value.map { if (it.id == item.id) it.copy(uri = uri, mimeType = "image/jpeg", kind = SourceKind.IMAGE, pageCount = 1, displayName = name) else it }
+                    LocalCopies.delete(old)
+                    withContext(Dispatchers.Main) { say("edit_saved") }
+                } else if (item.kind == SourceKind.IMAGE) {
                     val old = item.uri
                     update(item.id) { it.copy(uri = uri, mimeType = "image/jpeg") }
                     LocalCopies.delete(old)
@@ -378,8 +461,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun move(id: String, delta: Int) = c.queue.update { q ->
         val i = q.items.indexOfFirst { it.id == id }
-        val j = i + delta
-        if (i < 0 || j !in q.items.indices) q else q.copy(items = q.items.toMutableList().apply { add(j, removeAt(i)) })
+        // The list on screen shows the waiting files only, so one step means past the next waiting one.
+        val waiting = q.items.indices.filter { q.items[it].status == JobStatus.WAITING }
+        val j = waiting.getOrNull(waiting.indexOf(i) + delta)
+        if (i !in waiting || j == null) q else q.copy(items = q.items.toMutableList().apply { add(j, removeAt(i)) })
     }
 
     fun retry(id: String) = update(id) { it.copy(status = JobStatus.WAITING, error = null) }
@@ -473,7 +558,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _previewInfo.value = PreviewInfo(sides, sheets, job.settings.borderless, job.format)
                     if (first == null) { _preview.value = null; return@use }
                     val scale = 600f / maxOf(job.fmt.widthPx, job.fmt.heightPx)
-                    val raster = SideRaster(first, job.fmt, { job.docs[it] }, false, s.mirror, job.lut, s.watermarkText, maxSourcePx = 900)
+                    val raster = SideRaster(first, job.fmt, { job.docs[it] }, false, s.mirror, job.lut, s.stamp, maxSourcePx = 900)
                     val bmp = raster.toBitmap(minOf(1f, scale))
                     raster.close()
                     ensureActive()
@@ -485,8 +570,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } else rawPrices
                     if (prices.isSet) {
                         val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
-                        val est = com.printrev.core.ink.InkCost.estimate(com.printrev.core.ink.InkCost.coverage(px), sides * s.copies, prices,
-                            s.colorMode == com.printrev.core.model.ColorMode.MONOCHROME)
+                        val est = com.printrev.core.ink.InkCost.estimate(com.printrev.core.ink.InkCost.coverage(px), sides * s.copies, prices, s)
                         _previewInfo.value = _previewInfo.value?.copy(ink = est, currency = prices.currency)
                     }
                 }
@@ -712,10 +796,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearHistory() = c.history.clear()
     fun reprint(entry: com.printrev.core.model.HistoryEntry) {
-        val kind = Documents.kindFor(null, entry.displayName)
-        val item = QueueItem(UUID.randomUUID().toString(), entry.uri, entry.displayName, "", kind, settings = entry.settings, addedAt = System.currentTimeMillis())
-        c.queue.update { it.copy(items = it.items + item) }
-        say("added_to_queue")
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val u = Uri.parse(entry.uri)
+            val test = entry.uri.startsWith("printrev://")
+            val mime = if (test) "application/x-printrev-test" else runCatching { app.contentResolver.getType(u) }.getOrNull()
+            // Edited pictures keep their old name, so the file itself decides before the name does.
+            val kind = if (test) SourceKind.TEST_PAGE else Documents.kindFor(mime, u.lastPathSegment?.takeIf { u.scheme == "file" && '.' in it } ?: entry.displayName)
+            try {
+                // The copy made for the first print may be gone; a fresh one keeps this job safe from the next clean-up.
+                val stored = if (u.scheme == "file") LocalCopies.copy(app, u, u.lastPathSegment?.substringAfter('_') ?: entry.displayName).toString() else entry.uri
+                val pages = Documents.open(app, Uri.parse(stored), kind, mime).use { it.pageCount }
+                val item = QueueItem(UUID.randomUUID().toString(), stored, entry.displayName, mime ?: "", kind, pages, settings = entry.settings, addedAt = System.currentTimeMillis())
+                c.queue.update { it.copy(items = it.items + item) }
+                withContext(Dispatchers.Main) { say("added_to_queue") }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_file_gone", entry.displayName) }
+            }
+        }
     }
 
     // ---------------- quick note & settings backup ----------------

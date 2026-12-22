@@ -10,6 +10,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Keeps the diagnostic log (see [Diag]) in a small file in the app's private storage, and builds the report
@@ -20,6 +22,7 @@ object DiagFile {
     private const val KEEP_CHARS = 350_000
     private var file: File? = null
     private val lock = Any()
+    private val writer = Executors.newSingleThreadExecutor()
     private val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT)
 
     fun install(context: Context) {
@@ -30,12 +33,15 @@ object DiagFile {
 
     private fun append(line: String) {
         Log.d("PrintRev", line.take(3_000))
-        synchronized(lock) {
-            val f = file ?: return
-            try {
-                if (f.length() > MAX_BYTES) f.writeText(f.readText().takeLast(KEEP_CHARS))
-                f.appendText(stamp.format(Date()) + " " + line + "\n")
-            } catch (_: Exception) {}
+        val now = Date()
+        writer.execute {
+            synchronized(lock) {
+                val f = file ?: return@synchronized
+                try {
+                    if (f.length() > MAX_BYTES) f.writeText(f.readText().takeLast(KEEP_CHARS))
+                    f.appendText(stamp.format(now) + " " + line + "\n")
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -43,6 +49,7 @@ object DiagFile {
 
     /** Writes the shareable report into cache/exports and returns it. */
     fun report(context: Context, settings: AppSettings): File {
+        runCatching { writer.submit {}.get(2, TimeUnit.SECONDS) }   // lines still on their way to the file
         val out = File(File(context.cacheDir, "exports").apply { mkdirs() }, "PrintRev_diagnostics.txt")
         val sb = StringBuilder()
         sb.appendLine("PrintRev ${BuildConfig.VERSION_NAME} diagnostics, ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())}")

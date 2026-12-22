@@ -6,12 +6,16 @@ import com.printrev.core.ink.InkPrices
 import com.printrev.core.model.ColorMode
 import com.printrev.core.model.HistoryEntry
 import com.printrev.core.model.InkUse
+import com.printrev.core.model.MediaTypes
+import com.printrev.core.model.PaperSizes
+import com.printrev.core.model.PrintQuality
 import com.printrev.core.model.PrintSettings
 import com.printrev.core.model.Tank
 import com.printrev.core.model.TankReading
 import com.printrev.core.model.TankSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InkLeftTest {
@@ -45,6 +49,31 @@ class InkLeftTest {
         assertEquals(0.9f, e.levels.getValue(Tank.K), 0.001f)   // both jobs after the refill: 100 standard pages
         assertEquals(0.45f, e.levels.getValue(Tank.Y), 0.001f)  // photo at 200 said 50 %, then 50 more pages
         assertEquals(1f, e.levels.getValue(Tank.M), 0.001f)
+    }
+
+    @Test fun paperAndQualityChangeTheInk() {
+        val cov = Coverage(0.05, 0.05, 0.05, 0.05)
+        val plain = InkEstimator.use(cov, 1, PrintSettings())
+        assertEquals(1.0, plain.k, 1e-9); assertEquals(1.0, plain.c, 1e-9)
+        val draft = InkEstimator.use(cov, 1, PrintSettings(quality = PrintQuality.DRAFT))
+        val high = InkEstimator.use(cov, 1, PrintSettings(quality = PrintQuality.HIGH))
+        assertTrue(draft.k < plain.k && plain.k < high.k)
+        // Glossy paper: no pigment black, the colours carry it, in a heavier layer.
+        val photo = InkEstimator.use(cov, 1, PrintSettings(mediaType = MediaTypes.GLOSSY))
+        assertEquals(0.0, photo.k, 1e-9)
+        assertEquals(2 * 1.55, photo.c, 1e-9)
+        // A5 is half of A4.
+        val a5 = InkEstimator.use(cov, 1, PrintSettings(media = PaperSizes.A5))
+        assertEquals(0.5, a5.k, 0.01)
+    }
+
+    @Test fun learnsFromMeasuredLevels() {
+        assertEquals(1f, InkEstimator.learn(1f, 1f, 0.98f, 0.9f), 1e-6f)      // too little printed to tell
+        assertEquals(1f, InkEstimator.learn(1f, 0.5f, 0.3f, 1f), 1e-6f)       // refilled
+        assertEquals(1.5f, InkEstimator.learn(1f, 1f, 0.8f, 0.6f), 1e-3f)     // used twice as much: halfway to 2
+        val left = InkEstimator.estimate(listOf(job(100, 150)), "G3010", full(100), InkPrices(blackYieldPages = 1000, colorYieldPages = 1000), mapOf(Tank.K to 2f))!!
+        assertEquals(0.8f, left.levels.getValue(Tank.K), 1e-3f)
+        assertEquals(0.9f, left.levels.getValue(Tank.C), 1e-3f)
     }
 
     @Test fun greyscaleCoverageGoesToBlack() {

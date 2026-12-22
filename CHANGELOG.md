@@ -6,6 +6,66 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+### Added
+- Accurate language packs built from the quickmt models (Arabic, French, German, Spanish, Italian,
+  Turkish, Russian, Chinese, Persian and Urdu, each to and from English). The light packs stay for
+  phones with little space.
+- Reader library: covers, remove, move to a shelf by hand, pick several files, rename, search, undo.
+- Watermark for PDFs and photos (Tools > Files): words or a logo, nine places or repeated, drag to
+  move, size, angle, strength, colour, font, behind the text, chosen pages. The print settings use
+  the same controls, and "Sign a file" puts a signature on a page the same way.
+- File tools: page numbers, make a PDF smaller, PDF to images, add or remove a password.
+- Ready-made pages: signature size, place, strength, ink colour, paper removal, line, name, title
+  and date; logo size.
+
+### Changed
+- Translation under the lines: each translated line spans its own line at one even size, uses the
+  space already on the page, and no longer adds empty pages. Code is left alone.
+- Ink tanks count paper type, sheet size and quality, and learn from each new reading.
+- Tools page: reader and translator first, the file tools on one board, the rest in clear sections.
+- Downloads of language packs resume after a break.
+
+### Fixed
+- A job that starts while another prints waits its turn; stopped jobs count the pages they printed.
+- "Print again" from the history works for files that are still there and says so when they are gone.
+- Previews and long PDFs open faster and use less memory; a page is never printed blank when memory
+  runs out.
+
+## [0.10.0] - 2026-12-19
+
+### Added
+- Offline translation (Tools > Translate) for PDFs, scanned pages, photos and typed text. A text
+  detector reads PDF text directly and reads pictures with an offline text reader (Arabic and Latin
+  letters, digits included). OPUS-MT models translate whole sentences on the phone through ONNX
+  Runtime; other pairs go through English. The result prints in place of the original or under each
+  paragraph on a yellow, red or blue highlight. Equations, formulas and number lines are kept.
+- The translated file keeps the original's look: pages are cut between lines and the translation is
+  written under each line in small type on a highlight (the page shrinks slightly to stay one sheet),
+  or written in place of each line on the paper's own colour. Copy the original or the translation.
+- Built-in PDF reader (Tools > Reader): reopens each file at the page where you stopped, recent files,
+  sections from the file's bookmarks (or equal parts) with "save these pages as a PDF", go to page,
+  page slider, pinch and double-tap zoom, paper, sepia and night looks, its own brightness.
+  Shelves sort the files by subject; a file whose name matches a shelf gets a one-tap suggestion.
+- Lighter on the phone: the backdrop is painted once instead of on every frame.
+- Language store: Arabic and English basics and ten more languages, downloaded from the project's
+  own GitHub release (built by the "Language packs" workflow), and removable again.
+- File tools: open the editor from Tools, merge PDFs and photos, split a PDF by ranges or into single
+  pages, and reorder, turn or drop pages. PDF pages are copied, not turned into pictures.
+- Editor: pinch to resize and turn text, a rotate slider, five more text fonts, pencil, calligraphy
+  and spray brushes, smoother strokes, and an object eraser that fills from the surroundings.
+
+### Changed
+- Nothing is added to the print queue by itself: a file opened from Tools > Files > Edit stays aside
+  and offers "Save a copy" or "Add to the print queue"; merged files and translations likewise.
+- One APK per processor type (arm64-v8a, armeabi-v7a, x86_64) next to the universal one: the
+  translator's native library is large.
+
+### Fixed
+- Dark and grey themes: text on see-through cards (printer names, icons) took black and was
+  almost invisible. The crow feather backdrop now shows by default and is easier to see.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added

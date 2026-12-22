@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.printrev.app.R
 import com.printrev.app.render.Templates
 import com.printrev.core.model.LineStyle
+import com.printrev.core.model.SignDate
 import com.printrev.core.model.TemplateStyle
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -78,6 +80,7 @@ import com.printrev.core.model.MediaSize
 import com.printrev.core.model.PaperSizes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private val templatePapers = listOf(PaperSizes.A4, PaperSizes.LETTER, PaperSizes.A5)
 
@@ -126,12 +129,15 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     // Each kind keeps its own look and spacing.
     val style = settings.templateStyles[kind] ?: TemplateStyle()
-    fun setStyle(f: (TemplateStyle) -> TemplateStyle) = vm.setTemplateStyle(kind, f(style))
+    fun setStyle(f: (TemplateStyle) -> TemplateStyle) = vm.setTemplateStyle(kind, f(vm.settings.value.templateStyles[kind] ?: TemplateStyle()))
     val spacing = style.spacingMm.takeIf { it > 0 && it in Templates.spacings(kind) } ?: Templates.spacings(kind).firstOrNull() ?: 0.0
     var pages by rememberSaveable { mutableIntStateOf(1) }
     val paper = templatePapers[paperIdx]
     val logo by loadedImage(style.logoUri)
-    val sign by loadedImage(style.signatureUri)
+    val signRaw by loadedImage(style.signatureUri)
+    val sign by produceState<Bitmap?>(null, signRaw, style.signInk, style.signCutOut) {
+        value = signRaw?.let { r -> withContext(Dispatchers.Default) { com.printrev.app.render.StampPainter.cutOut(r, style.signInk, style.signCutOut) } }
+    }
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -152,23 +158,21 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
                 Text(stringResource(R.string.tpl_add) + " · " + templateName(kind) + " × " + pages)
             }
         }
-    }) {
-        // Large preview of the chosen page.
+    }, pinned = {
         val big by templateBitmap(kind, paper, spacing, rtl, 900, style, logo, sign)
-        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Crossfade(big, label = "tpl") { b ->
-                Box(Modifier.fillMaxWidth(0.5f).aspectRatio((paper.widthMm / paper.heightMm).toFloat())
-                    .shadow(6.dp, MaterialTheme.shapes.extraSmall).background(androidx.compose.ui.graphics.Color.White)) {
-                    if (b != null) Image(b.asImageBitmap(), templateName(kind), Modifier.fillMaxWidth())
-                }
+        val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).dp
+        Crossfade(big, label = "tpl") { b ->
+            Box(Modifier.heightIn(max = tall).aspectRatio((paper.widthMm / paper.heightMm).toFloat(), matchHeightConstraintsFirst = true)
+                .shadow(6.dp, MaterialTheme.shapes.extraSmall).background(androidx.compose.ui.graphics.Color.White)) {
+                if (b != null) Image(b.asImageBitmap(), templateName(kind), Modifier.fillMaxWidth())
             }
         }
-
+    }) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             items(Templates.all) { k ->
                 val ks = settings.templateStyles[k] ?: TemplateStyle()
                 val thumb by templateBitmap(k, PaperSizes.A4, ks.spacingMm.takeIf { it > 0 } ?: Templates.spacings(k).firstOrNull() ?: 0.0, rtl, 180,
-                    ks.copy(header = "", footer = "", logoUri = null, signatureUri = null))
+                    ks.copy(header = "", footer = "", logoUri = null, signatureUri = null, signLine = false, signName = "", signRole = "", signDate = SignDate.NONE))
                 val selected = k == kind
                 Surface(
                     onClick = { kind = k }, shape = MaterialTheme.shapes.medium,
@@ -200,15 +204,7 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
         }
 
         SectionTitle(stringResource(R.string.tpl_look))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            lineColors.forEach { col ->
-                val on = style.color == col
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Color(if (col == 0) 0xFFB8B4AD.toInt() else col))
-                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .clickable { setStyle { it.copy(color = col) } }
-                    .semantics { contentDescription = if (col == 0) "default" else "#%06X".format(col and 0xFFFFFF) })
-            }
-        }
+        ColorDots(lineColors, style.color) { col -> setStyle { it.copy(color = col) } }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(R.string.tpl_w_thin to 0.6f, R.string.tpl_w_normal to 1f, R.string.tpl_w_bold to 1.8f).forEach { (l, v) ->
                 FilterChip(selected = style.weight == v, onClick = { setStyle { it.copy(weight = v) } }, label = { Text(stringResource(l)) })
@@ -235,7 +231,9 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
             ImageSlot(stringResource(R.string.tpl_logo), logo, Modifier.weight(1f), onPick = { pick("logo") }, onClear = { setStyle { it.copy(logoUri = null) } })
             ImageSlot(stringResource(R.string.tpl_signature), sign, Modifier.weight(1f), onPick = { pick("signature") }, onClear = { setStyle { it.copy(signatureUri = null) } })
         }
+        if (style.logoUri != null) LabeledSlider(stringResource(R.string.tpl_logo_size), stringResource(R.string.tpl_mm, style.logoMm.roundToInt().toString()), style.logoMm, 10f..100f) { v -> setStyle { it.copy(logoMm = v) } }
         Note(stringResource(R.string.tpl_extras_note))
+        SignatureDetails(style, ::setStyle)
 
         SectionTitle(stringResource(R.string.tpl_paper))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,6 +246,34 @@ fun TemplatesScreen(vm: AppViewModel, onClose: () -> Unit) {
         }
 
         Note(stringResource(R.string.tpl_note))
+    }
+}
+
+/** How the signature looks and what is written with it. */
+@Composable
+private fun SignatureDetails(st: TemplateStyle, set: ((TemplateStyle) -> TemplateStyle) -> Unit) {
+    SectionTitle(stringResource(R.string.sg_details))
+    @Composable fun mm(v: Float) = stringResource(R.string.tpl_mm, v.roundToInt().toString())
+    var name by remember { mutableStateOf(st.signName) }
+    var role by remember { mutableStateOf(st.signRole) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(name, { name = it.take(60); set { s -> s.copy(signName = name) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.sg_name)) }, singleLine = true)
+        OutlinedTextField(role, { role = it.take(60); set { s -> s.copy(signRole = role) } }, Modifier.weight(1f), label = { Text(stringResource(R.string.sg_role)) }, singleLine = true)
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(st.signLine, { set { it.copy(signLine = !it.signLine) } }, label = { Text(stringResource(R.string.sg_line)) })
+        FilterChip(st.signDate == SignDate.TODAY, { set { it.copy(signDate = if (it.signDate == SignDate.TODAY) SignDate.NONE else SignDate.TODAY) } }, label = { Text(stringResource(R.string.sg_today)) })
+        FilterChip(st.signDate == SignDate.BLANK, { set { it.copy(signDate = if (it.signDate == SignDate.BLANK) SignDate.NONE else SignDate.BLANK) } }, label = { Text(stringResource(R.string.sg_blank_date)) })
+    }
+    if (!st.hasSignature) return
+    LabeledSlider(stringResource(R.string.wm_size), mm(st.signMm), st.signMm, 15f..120f) { v -> set { it.copy(signMm = v) } }
+    LabeledSlider(stringResource(R.string.sg_across), "${(st.signX * 100).roundToInt()}%", st.signX, 0f..1f) { v -> set { it.copy(signX = v) } }
+    LabeledSlider(stringResource(R.string.sg_up), mm(st.signBottomMm), st.signBottomMm, 4f..240f) { v -> set { it.copy(signBottomMm = v) } }
+    if (st.signatureUri != null) {
+        LabeledSlider(stringResource(R.string.wm_strength), "${(st.signOpacity * 100).roundToInt()}%", st.signOpacity, 0.1f..1f) { v -> set { it.copy(signOpacity = v) } }
+        Text(stringResource(R.string.sg_ink), style = MaterialTheme.typography.bodyMedium)
+        ColorDots(listOf(0, 0xFF111114.toInt(), 0xFF1B3F95.toInt(), 0xFF1E5AC8.toInt(), 0xFFC8102E.toInt(), 0xFF2E7D4F.toInt()), st.signInk) { col -> set { it.copy(signInk = col) } }
+        SwitchRow(stringResource(R.string.sg_cut), st.signCutOut, sub = stringResource(R.string.sg_cut_sub)) { v -> set { it.copy(signCutOut = v) } }
     }
 }
 
