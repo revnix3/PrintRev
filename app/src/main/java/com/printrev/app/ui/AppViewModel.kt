@@ -58,10 +58,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One-line messages for a snackbar: a string resource key plus an optional detail. */
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> get() = _message
-    fun consumeMessage() { _message.value = null }
-    private fun say(key: String, detail: String? = null) { _message.value = UiMessage(key, detail) }
+    private val waitingMessages = ArrayDeque<UiMessage>()
+    /** The shown message is done: bring up the next one, if several came at once. */
+    fun consumeMessage() = synchronized(waitingMessages) { _message.value = waitingMessages.removeFirstOrNull() }
+    private fun say(key: String, detail: String? = null) = notify(UiMessage(key, detail))
     /** Lets other screens (the scan tab) show a message in the shared snackbar. */
-    fun notify(m: UiMessage) { _message.value = m }
+    fun notify(m: UiMessage) = synchronized(waitingMessages) {
+        when {
+            _message.value == null -> _message.value = m
+            _message.value != m && m !in waitingMessages && waitingMessages.size < 3 -> waitingMessages.addLast(m)
+        }
+    }
 
     /** Where a tile, the widget or a notification asked the app to go (see AppActions); the UI consumes it. */
     private val _pendingAction = MutableStateFlow<String?>(null)
@@ -119,7 +126,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         c.settings.update { it.copy(defaultPrinterId = id) }
     }
 
-    /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
     /** The user just filled the tanks: the ink estimate starts again from full. */
     fun markInkRefilled(printerId: String) {
         setTankLevels(printerId, com.printrev.core.model.Tank.entries.associateWith { 1f }, com.printrev.core.model.TankSource.REFILL)
@@ -132,11 +138,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val add = levels.map { (t, v) -> com.printrev.core.model.TankReading(t, v.coerceIn(0f, 1f), now, source) }
         c.settings.update { st -> st.copy(printers = st.printers.map { p ->
             if (p.id != printerId) p
-            // Keep only the newest reading per tank: older ones no longer matter to the estimate.
-            else p.copy(tankReadings = (p.tankReadings.filter { r -> r.tank !in levels.keys } + add))
+            else {
+                // A level someone looked at tells how far off the estimate was, so the next one is closer.
+                val before = com.printrev.core.ink.InkEstimator.estimate(c.history.flow.value, p.name, p.tankReadings, st.inkPrices, p.inkFactors)
+                val learned = if (before == null || source == com.printrev.core.model.TankSource.REFILL) p.inkFactors else p.inkFactors + add.mapNotNull { r ->
+                    val start = p.tankReadings.filter { it.tank == r.tank }.maxByOrNull { it.at }?.level ?: return@mapNotNull null
+                    val thought = before.levels[r.tank] ?: return@mapNotNull null
+                    r.tank to com.printrev.core.ink.InkEstimator.learn(p.inkFactors[r.tank] ?: 1f, start, thought, r.level)
+                }
+                // Keep only the newest reading per tank: older ones no longer matter to the estimate.
+                p.copy(tankReadings = p.tankReadings.filter { r -> r.tank !in levels.keys } + add, inkFactors = learned)
+            }
         }) }
     }
 
+    /** Keeps [s] as [printerId]'s own starting settings (null forgets them). */
     fun setPrinterDefaults(printerId: String, s: PrintSettings?) {
         // Per-job choices are not part of a printer's profile.
         val clean = s?.copy(copies = 1, pageRange = "", pageSubset = com.printrev.core.model.PageSubset.ALL, reverseOrder = false,
@@ -190,7 +206,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- queue ----------------
 
-    /** Adds one picked file to the queue and hands back its id once it is there (for "Edit a file" in Tools). */
     // Files opened for editing from Tools stay out of the print queue until the user adds them.
     private val _loose = kotlinx.coroutines.flow.MutableStateFlow<List<QueueItem>>(emptyList())
     val loose: StateFlow<List<QueueItem>> = _loose
@@ -203,6 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         say("tr_queued")
     }
 
+    /** Opens one picked file for editing, outside the queue, and hands back its id (for "Edit a file" in Tools). */
     fun addForEdit(uri: Uri, open: (String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
@@ -426,8 +442,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun move(id: String, delta: Int) = c.queue.update { q ->
         val i = q.items.indexOfFirst { it.id == id }
-        val j = i + delta
-        if (i < 0 || j !in q.items.indices) q else q.copy(items = q.items.toMutableList().apply { add(j, removeAt(i)) })
+        // The list on screen shows the waiting files only, so one step means past the next waiting one.
+        val waiting = q.items.indices.filter { q.items[it].status == JobStatus.WAITING }
+        val j = waiting.getOrNull(waiting.indexOf(i) + delta)
+        if (i !in waiting || j == null) q else q.copy(items = q.items.toMutableList().apply { add(j, removeAt(i)) })
     }
 
     fun retry(id: String) = update(id) { it.copy(status = JobStatus.WAITING, error = null) }
@@ -533,8 +551,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } else rawPrices
                     if (prices.isSet) {
                         val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
-                        val est = com.printrev.core.ink.InkCost.estimate(com.printrev.core.ink.InkCost.coverage(px), sides * s.copies, prices,
-                            s.colorMode == com.printrev.core.model.ColorMode.MONOCHROME)
+                        val est = com.printrev.core.ink.InkCost.estimate(com.printrev.core.ink.InkCost.coverage(px), sides * s.copies, prices, s)
                         _previewInfo.value = _previewInfo.value?.copy(ink = est, currency = prices.currency)
                     }
                 }
@@ -760,10 +777,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearHistory() = c.history.clear()
     fun reprint(entry: com.printrev.core.model.HistoryEntry) {
-        val kind = Documents.kindFor(null, entry.displayName)
-        val item = QueueItem(UUID.randomUUID().toString(), entry.uri, entry.displayName, "", kind, settings = entry.settings, addedAt = System.currentTimeMillis())
-        c.queue.update { it.copy(items = it.items + item) }
-        say("added_to_queue")
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val u = Uri.parse(entry.uri)
+            val test = entry.uri.startsWith("printrev://")
+            val mime = if (test) "application/x-printrev-test" else runCatching { app.contentResolver.getType(u) }.getOrNull()
+            // Edited pictures keep their old name, so the file itself decides before the name does.
+            val kind = if (test) SourceKind.TEST_PAGE else Documents.kindFor(mime, u.lastPathSegment?.takeIf { u.scheme == "file" && '.' in it } ?: entry.displayName)
+            try {
+                // The copy made for the first print may be gone; a fresh one keeps this job safe from the next clean-up.
+                val stored = if (u.scheme == "file") LocalCopies.copy(app, u, u.lastPathSegment?.substringAfter('_') ?: entry.displayName).toString() else entry.uri
+                val pages = Documents.open(app, Uri.parse(stored), kind, mime).use { it.pageCount }
+                val item = QueueItem(UUID.randomUUID().toString(), stored, entry.displayName, mime ?: "", kind, pages, settings = entry.settings, addedAt = System.currentTimeMillis())
+                c.queue.update { it.copy(items = it.items + item) }
+                withContext(Dispatchers.Main) { say("added_to_queue") }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { say("err_file_gone", entry.displayName) }
+            }
+        }
     }
 
     // ---------------- quick note & settings backup ----------------

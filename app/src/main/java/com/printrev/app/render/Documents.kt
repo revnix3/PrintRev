@@ -61,7 +61,8 @@ object Documents {
 class PdfDoc(context: Context, uri: Uri, password: String?) : PrintableDocument {
     private val pfd: ParcelFileDescriptor
     private val renderer: PdfRenderer
-    private val sizes: List<Pair<Double, Double>>
+    /** Page sizes, read when first asked for: opening every page of a long book up front takes seconds. */
+    private val sizes: Array<Pair<Double, Double>?>
 
     init {
         pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: throw DocumentException("cannot_open")
@@ -75,13 +76,14 @@ class PdfDoc(context: Context, uri: Uri, password: String?) : PrintableDocument 
         } catch (e: Exception) {
             pfd.close(); throw DocumentException("pdf_broken", e)
         }
-        sizes = (0 until renderer.pageCount).map { i ->
-            renderer.openPage(i).use { p -> p.width * 25.4 / 72.0 to p.height * 25.4 / 72.0 }
-        }
+        sizes = arrayOfNulls(renderer.pageCount)
     }
 
     override val pageCount: Int get() = sizes.size
-    override fun pageSizeMm(i: Int) = sizes[i]
+
+    @Synchronized
+    override fun pageSizeMm(i: Int): Pair<Double, Double> = sizes[i]
+        ?: renderer.openPage(i).use { p -> p.width * 25.4 / 72.0 to p.height * 25.4 / 72.0 }.also { sizes[i] = it }
 
     @Synchronized
     override fun render(i: Int, w: Int, h: Int): Bitmap {

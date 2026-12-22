@@ -730,7 +730,7 @@
     <string name="tr_mode_under">Under each paragraph</string>
     <string name="tr_mode_replace">In place of the text</string>
     <string name="tr_highlight">Highlight</string>
-    <string name="tr_math_note">Equations, formulas and number lines are kept as they are.</string>
+    <string name="tr_math_note">Code, equations, formulas and number lines are kept as they are; only comments in code are translated.</string>
     <string name="tr_preview">Preview</string>
     <string name="tr_more">…and %1$d more paragraphs in the PDF</string>
     <string name="tr_intro">Everything happens on this phone: the text detector reads printed PDFs, scans and photos, and the translator writes whole sentences with proper grammar. Nothing is uploaded.</string>
@@ -792,7 +792,7 @@
     <string name="tr_copied">Copied</string>
     <string name="tr_print">Print</string>
     <string name="tr_making">Writing the translated file…</string>
-    <string name="tr_mode_under_small">Small, under each line</string>
+    <string name="tr_mode_under_small">Under each line</string>
     <string name="tr_mode_inplace">In place of the text</string>
     <string name="ed_done_title">Edited</string>
     <string name="ed_save_copy">Save a copy</string>
@@ -800,4 +800,8 @@
     <string name="ed_edit_again">Edit again</string>
     <string name="ed_done">Done</string>
     <string name="ed_done_note">The edited picture is not in the print queue unless you add it.</string>
+    <string name="tr_light_packs">Light packs (older)</string>
+    <string name="tr_light_note">Light packs are half the size but translate less accurately. Use them only when storage is short.</string>
+    <string name="tr_pack_space">Not enough free space on the phone for this pack</string>
+    <string name="msg_err_file_gone">The file is no longer on the phone. Add it again</string>
 </resources>

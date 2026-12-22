@@ -34,7 +34,7 @@ sealed interface TrStage {
 class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("translate", 0)
     val store = PackStore(app)
-    private val translator = Translator(store.root, threads = 2)
+    private val translator = Translator(store.root, threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
 
     var sourceUri by mutableStateOf<Uri?>(null); private set
     var sourceName by mutableStateOf(""); private set
@@ -76,7 +76,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
     fun missing(): List<Pack> {
         installedTick
         val src = sourceLang ?: (if (pasted.isNotBlank()) LangDetect.detect(pasted) else null) ?: return emptyList()
-        val route = Catalog.route(src, to) ?: return emptyList()
+        val route = Catalog.route(src, to, store::installed) ?: return emptyList()
         return route.filterNot { store.installed(it) }
     }
 
@@ -105,7 +105,7 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
                 if (found.isEmpty()) { withContext(Dispatchers.Main) { message = "tr_no_text"; stage = TrStage.Idle }; return@launch }
                 val src = from ?: detected ?: "en"
                 if (src == to) { withContext(Dispatchers.Main) { message = "tr_same_language"; stage = TrStage.Idle }; return@launch }
-                if (!translator.canTranslate(src, to)) { withContext(Dispatchers.Main) { message = "tr_need_pack"; stage = TrStage.Idle; blocks = found }; return@launch }
+                if (!translator.canTranslate(src, to)) { withContext(Dispatchers.Main) { message = "tr_need_pack"; stage = TrStage.Idle }; return@launch }
                 val out = arrayOfNulls<String>(found.size)
                 withContext(Dispatchers.Main) { blocks = found; results = out.toList(); stage = TrStage.Translating(0, found.size) }
                 for ((i, b) in found.withIndex()) {
@@ -162,9 +162,10 @@ class TranslateViewModel(app: Application) : AndroidViewModel(app) {
         return "$base (${to.uppercase()}).pdf"
     }
 
-    /** Saves to the app's own folder and hands the file back, to put it in the print queue. */
+    /** Saves to the app's own folder, so the reader can open it again later, and hands the file back. */
     suspend fun writeTemp(): Uri = withContext(Dispatchers.IO) {
-        val f = File(getApplication<Application>().cacheDir, outputName().replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_"))
+        val dir = File(getApplication<Application>().filesDir, "translated").apply { mkdirs() }
+        val f = File(dir, outputName().replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_"))
         f.outputStream().use { writePdf(it) }
         Uri.fromFile(f)
     }

@@ -105,6 +105,11 @@ data class SavedPrinter(
     val scannerCheckedAt: Long = 0,
     /** Last known level of each tank (refill, photo or set by hand); the ink estimate counts from these. */
     val tankReadings: List<TankReading> = emptyList(),
+    /**
+     * How much more (or less) ink this printer really uses than the estimate says, learned per tank each
+     * time a measured level replaces an estimated one. 1 = exactly as estimated.
+     */
+    val inkFactors: Map<Tank, Float> = emptyMap(),
     /** This printer's own starting settings for new jobs (paper, type, quality...), or null to use the app's defaults. */
     val defaultSettings: PrintSettings? = null,
 ) {

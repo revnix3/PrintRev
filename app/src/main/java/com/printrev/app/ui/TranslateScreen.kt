@@ -206,8 +206,12 @@ private fun TranslateMain(vm: AppViewModel, tv: TranslateViewModel, onClose: () 
                 Text(stringResource(R.string.tr_highlight), Modifier.weight(1f))
                 TrMark.entries.forEach { m ->
                     val sel = tv.mark == m
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color(m.fill))
-                        .border(if (sel) 3.dp else 1.dp, Color(m.edge), CircleShape).clickable { if (tv.mark != m) { tv.mark = m; tv.remember(); tv.rewrite() } })
+                    val none = m == TrMark.NONE
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(if (none) Color.White else Color(m.fill))
+                        .border(if (sel) 3.dp else 1.dp, Color(m.edge), CircleShape).clickable { if (tv.mark != m) { tv.mark = m; tv.remember(); tv.rewrite() } },
+                        contentAlignment = Alignment.Center) {
+                        if (none) Text("A", color = Color(m.edge), style = MaterialTheme.typography.titleSmall)
+                    }
                 }
             }
         }
@@ -268,13 +272,13 @@ private fun NeedPacks(tv: TranslateViewModel, missing: List<Pack>, openStore: ()
 
 @Composable
 private fun PreviewBlock(orig: String, tr: String?, keep: Boolean, tv: TranslateViewModel) {
-    val rtl = tv.to == "ar"
+    val rtl = tv.to in setOf("ar", "fa", "ur")
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(orig, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = if (tv.mode == TrMode.REPLACE && !keep) 2 else 8, overflow = TextOverflow.Ellipsis)
         if (!keep) {
             val m = tv.mark
-            Surface(shape = MaterialTheme.shapes.small, color = Color(m.fill), contentColor = Color(0xFF16171C),
+            Surface(shape = MaterialTheme.shapes.small, color = if (m == TrMark.NONE) Color.White else Color(m.fill), contentColor = Color(0xFF16171C),
                 border = BorderStroke(0.dp, Color.Transparent), modifier = Modifier.fillMaxWidth().padding(top = 3.dp)) {
                 Row {
                     Box(Modifier.width(3.dp).height(1.dp))
@@ -301,7 +305,13 @@ private fun LanguageStore(tv: TranslateViewModel, onClose: () -> Unit) {
             }
         }
         SectionTitle(stringResource(R.string.tr_more_langs))
-        Catalog.packs.filter { !it.basic }.forEach { PackRow(tv, it) }
+        Catalog.packs.filter { !it.basic && !it.light }.forEach { PackRow(tv, it) }
+        // The older packs stay out of the way; those already on the phone are shown so they can be removed.
+        val light = Catalog.packs.filter { it.light }
+        var showLight by remember { mutableStateOf(false) }
+        TextButton(onClick = { showLight = !showLight }) { Text(stringResource(R.string.tr_light_packs)) }
+        Note(stringResource(R.string.tr_light_note))
+        light.filter { showLight || tv.store.installed(it) }.forEach { PackRow(tv, it) }
     }
 }
 

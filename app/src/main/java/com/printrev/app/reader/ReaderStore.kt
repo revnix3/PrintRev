@@ -93,7 +93,7 @@ data class Section(val title: String, val page: Int, val level: Int)
  */
 class ReaderDoc(private val context: Context, val uri: Uri) : AutoCloseable {
     private val pfd: ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: error("cannot open")
-    private val renderer = PdfRenderer(pfd)
+    private val renderer = try { PdfRenderer(pfd) } catch (e: Exception) { pfd.close(); throw e }
     private val lock = Mutex()
     val pageCount = renderer.pageCount
     /** Width / height of each page. */

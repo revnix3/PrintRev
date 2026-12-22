@@ -375,8 +375,8 @@ fun rememberInkLeft(vm: AppViewModel, p: SavedPrinter?): com.printrev.core.ink.I
     val history by vm.history.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     if (p == null) return null
-    return remember(history, p.tankReadings, p.name, settings.inkPrices) {
-        com.printrev.core.ink.InkEstimator.estimate(history, p.name, p.tankReadings, settings.inkPrices)
+    return remember(history, p.tankReadings, p.inkFactors, p.name, settings.inkPrices) {
+        com.printrev.core.ink.InkEstimator.estimate(history, p.name, p.tankReadings, settings.inkPrices, p.inkFactors)
     }
 }
 

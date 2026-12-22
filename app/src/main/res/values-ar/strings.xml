@@ -728,7 +728,7 @@
     <string name="tr_mode_under">تحت كل فقرة</string>
     <string name="tr_mode_replace">بدل النص الأصلي</string>
     <string name="tr_highlight">لون التظليل</string>
-    <string name="tr_math_note">المعادلات والقوانين وأسطر الأرقام تبقى كما هي دون ترجمة.</string>
+    <string name="tr_math_note">الأكواد والمعادلات والأرقام تبقى كما هي، وتُترجم التعليقات فقط داخل الأكواد.</string>
     <string name="tr_preview">معاينة</string>
     <string name="tr_more">…و%1$d فقرة أخرى في ملف PDF</string>
     <string name="tr_intro">كل شيء يجري على هاتفك: كاشف النصوص يقرأ ملفات PDF والصفحات الممسوحة والصور، والمترجم يكتب جملًا كاملة بقواعد سليمة. لا يُرفع أي شيء.</string>
@@ -790,7 +790,7 @@
     <string name="tr_copied">نُسخ</string>
     <string name="tr_print">طباعة</string>
     <string name="tr_making">جارٍ كتابة الملف المترجم…</string>
-    <string name="tr_mode_under_small">صغيرة تحت كل سطر</string>
+    <string name="tr_mode_under_small">تحت كل سطر</string>
     <string name="tr_mode_inplace">مكان النص</string>
     <string name="ed_done_title">تم التعديل</string>
     <string name="ed_save_copy">احفظ نسخة</string>
@@ -798,4 +798,8 @@
     <string name="ed_edit_again">عدّل مرة أخرى</string>
     <string name="ed_done">تم</string>
     <string name="ed_done_note">الصورة المعدلة لا تدخل طابور الطباعة إلا إذا أضفتها أنت.</string>
+    <string name="tr_light_packs">الحزم الخفيفة (الأقدم)</string>
+    <string name="tr_light_note">الحزم الخفيفة نصف الحجم لكن ترجمتها أقل دقة. استخدمها فقط عند ضيق المساحة.</string>
+    <string name="tr_pack_space">لا توجد مساحة كافية في الهاتف لهذه الحزمة</string>
+    <string name="msg_err_file_gone">الملف لم يعد موجوداً في الهاتف. أضفه من جديد</string>
 </resources>

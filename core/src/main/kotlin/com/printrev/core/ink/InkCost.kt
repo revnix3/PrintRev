@@ -1,5 +1,10 @@
 package com.printrev.core.ink
 
+import com.printrev.core.model.ColorMode
+import com.printrev.core.model.MediaTypes
+import com.printrev.core.model.PaperSizes
+import com.printrev.core.model.PrintQuality
+import com.printrev.core.model.PrintSettings
 import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
@@ -70,6 +75,46 @@ object InkCost {
         val cmy = if (color && prices.colorYieldPages > 0) 3 * prices.colorBottlePrice / prices.colorYieldPages else 0.0
         return prices.paperPerSheet + sides * (black + cmy)
     }
+
+    /**
+     * Ink laid down for the same picture compared with a plain page in normal quality. Coated photo
+     * papers take a heavier layer (and more passes) than plain paper, and draft skips part of the dots.
+     */
+    fun density(mediaType: String?, quality: PrintQuality): Double {
+        val paper = when {
+            mediaType == MediaTypes.MATTE -> 1.35
+            mediaType == MediaTypes.HIGH_GLOSS -> 1.7
+            MediaTypes.isPhoto(mediaType) -> 1.55
+            mediaType == MediaTypes.TRANSPARENCY -> 1.2
+            else -> 1.0
+        }
+        val pass = when (quality) { PrintQuality.DRAFT -> 0.55; PrintQuality.NORMAL -> 1.0; PrintQuality.HIGH -> 1.3 }
+        return paper * pass
+    }
+
+    /**
+     * The coverage a side really costs in ink with [s]: the paper size (yields are counted on A4, so a
+     * 10 x 15 cm photo is about a quarter of a page), its type and the quality. Pigment black does not hold
+     * on glossy paper, so there the printer mixes its black from the three colours instead.
+     */
+    fun onPaper(cov: Coverage, s: PrintSettings): Coverage {
+        val area = s.media.widthMm * s.media.heightMm / (PaperSizes.A4.widthMm * PaperSizes.A4.heightMm)
+        val f = density(s.mediaType, s.quality) * area
+        val mono = s.colorMode == ColorMode.MONOCHROME
+        // Greyscale puts the whole tone on black.
+        val k = if (mono) min(1.0, cov.k + (cov.c + cov.m + cov.y) / 3) else cov.k
+        val c = if (mono) 0.0 else cov.c; val m = if (mono) 0.0 else cov.m; val y = if (mono) 0.0 else cov.y
+        val mixed = when {
+            s.mediaType == MediaTypes.MATTE -> 0.5
+            MediaTypes.isPhoto(s.mediaType) -> 1.0
+            else -> 0.0
+        }
+        return Coverage((c + k * mixed) * f, (m + k * mixed) * f, (y + k * mixed) * f, k * (1 - mixed) * f)
+    }
+
+    /** Cost of [sides] sides like [cov] printed with [s] (see [onPaper]). */
+    fun estimate(cov: Coverage, sides: Int, prices: InkPrices, s: PrintSettings): InkEstimate =
+        estimate(onPaper(cov, s), sides, prices, monochrome = false)
 
     /**
      * Cost of [sides] sides like [cov]. In greyscale the printer uses black only (a G3410 mixes a little

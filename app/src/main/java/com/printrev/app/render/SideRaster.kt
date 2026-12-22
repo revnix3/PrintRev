@@ -37,7 +37,7 @@ class SideRaster(
     override val heightPx: Int = fmt.heightPx
 
     private val band = Bitmap.createBitmap(widthPx, bandHeight, Bitmap.Config.ARGB_8888)
-    private val canvas = Canvas(band)
+    private val bandCanvas = Canvas(band)
     private val rowPixels = IntArray(widthPx)
     private var bandTop = -1
     private val sources = HashMap<String, Bitmap>()
@@ -61,24 +61,29 @@ class SideRaster(
 
     private fun renderBand(top: Int) {
         bandTop = top
-        canvas.save()
-        canvas.drawColor(Color.WHITE)
-        canvas.translate(0f, -top.toFloat())
-        if (rotate180) canvas.rotate(180f, widthPx / 2f, heightPx / 2f)
-        if (mirror) canvas.scale(-1f, 1f, widthPx / 2f, 0f)
-        for (p in spec.pages) drawPlaced(p)
-        drawDecorations()
-        canvas.restore()
+        bandCanvas.save()
+        bandCanvas.drawColor(Color.WHITE)
+        bandCanvas.translate(0f, -top.toFloat())
+        drawSide(bandCanvas, 1.0, whole = false)
+        bandCanvas.restore()
     }
 
-    private fun drawPlaced(p: PlacedPage) {
+    /** Draws the side in sheet pixels; [detail] scales the source pages, [whole] draws all of it, not one band. */
+    private fun drawSide(canvas: Canvas, detail: Double, whole: Boolean) {
+        if (rotate180) canvas.rotate(180f, widthPx / 2f, heightPx / 2f)
+        if (mirror) canvas.scale(-1f, 1f, widthPx / 2f, 0f)
+        for (p in spec.pages) drawPlaced(canvas, p, detail, whole)
+        drawDecorations(canvas)
+    }
+
+    private fun drawPlaced(canvas: Canvas, p: PlacedPage, detail: Double, whole: Boolean) {
         val d = p.placement.dest
         val clip = p.placement.clip
         // Skip pages that don't touch this band (cheap test in sheet coordinates; skipped when rotated180).
-        if (!rotate180 && (clip.bottom < bandTop || clip.top > bandTop + bandHeight)) return
+        if (!whole && !rotate180 && (clip.bottom < bandTop || clip.top > bandTop + bandHeight)) return
         val contentW = if (p.placement.rotate90) d.height else d.width
         val contentH = if (p.placement.rotate90) d.width else d.height
-        val bmp = source(p.ref, contentW, contentH, p) ?: return
+        val bmp = source(p.ref, contentW * detail, contentH * detail)
         canvas.save()
         canvas.clipRect(clip.left.toFloat(), clip.top.toFloat(), clip.right.toFloat(), clip.bottom.toFloat())
         val src = p.crop?.let {
@@ -95,7 +100,7 @@ class SideRaster(
         canvas.restore()
     }
 
-    private fun source(ref: PageRef, w: Double, h: Double, p: PlacedPage): Bitmap? {
+    private fun source(ref: PageRef, w: Double, h: Double): Bitmap {
         val scale = min(1.0, maxSourcePx / max(w, h))
         val bw = max(1, (w * scale).roundToInt()); val bh = max(1, (h * scale).roundToInt())
         val key = "${ref.file}:${ref.page}:$bw:$bh"
@@ -103,13 +108,13 @@ class SideRaster(
         return try {
             docFor(ref.file).render(ref.page, bw, bh).also { sources[key] = it }
         } catch (e: OutOfMemoryError) {
-            // Try once more at half size before giving up on the page.
+            // Try once more at half size. If that fails too the job stops with a message: a page must never print blank.
             sources.values.forEach { it.recycle() }; sources.clear()
-            try { docFor(ref.file).render(ref.page, bw / 2, bh / 2).also { sources[key] = it } } catch (_: Throwable) { null }
+            docFor(ref.file).render(ref.page, max(1, bw / 2), max(1, bh / 2)).also { sources[key] = it }
         }
     }
 
-    private fun drawDecorations() {
+    private fun drawDecorations(canvas: Canvas) {
         val pxPerMm = fmt.dpi / 25.4f
         if (spec.cutGuides.isNotEmpty()) {
             val guide = Paint().apply { color = Color.rgb(180, 180, 180); style = Paint.Style.STROKE; strokeWidth = max(1f, pxPerMm * 0.1f) }
@@ -148,26 +153,24 @@ class SideRaster(
         }
     }
 
-    /** Whole side as one bitmap (used for JPEG/PDF output and previews). Only call for small sides. */
+    /** Whole side as one bitmap (used for JPEG/PDF output and previews), drawn directly at [scale]. */
     fun toBitmap(scale: Float = 1f): Bitmap {
         val w = max(1, (widthPx * scale).roundToInt()); val h = max(1, (heightPx * scale).roundToInt())
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val rgb = ByteArray(widthPx * 3)
-        val row = IntArray(widthPx)
-        val full = if (abs(scale - 1f) < 1e-3) out else Bitmap.createBitmap(widthPx, 1, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        for (y in 0 until heightPx) {
-            readRgb(y, 1, rgb)
-            for (x in 0 until widthPx) row[x] = Color.rgb(rgb[x * 3].toInt() and 0xFF, rgb[x * 3 + 1].toInt() and 0xFF, rgb[x * 3 + 2].toInt() and 0xFF)
-            if (full === out) out.setPixels(row, 0, widthPx, 0, y, widthPx, 1)
-            else {
-                full.setPixels(row, 0, widthPx, 0, 0, widthPx, 1)
-                val ty = y * scale
-                c.drawBitmap(full, null, RectF(0f, ty, w.toFloat(), ty + max(1f, scale)), p)
+        c.drawColor(Color.WHITE)
+        c.scale(w / widthPx.toFloat(), h / heightPx.toFloat())
+        drawSide(c, scale.toDouble().coerceAtMost(1.0), whole = true)
+        lut?.let { table ->
+            val row = IntArray(w); val rgb = ByteArray(w * 3)
+            for (y in 0 until h) {
+                out.getPixels(row, 0, w, 0, y, w, 1)
+                for (x in 0 until w) { val p = row[x]; rgb[x * 3] = (p shr 16).toByte(); rgb[x * 3 + 1] = (p shr 8).toByte(); rgb[x * 3 + 2] = p.toByte() }
+                table.applyRgb(rgb, 0, w)
+                for (x in 0 until w) row[x] = Color.rgb(rgb[x * 3].toInt() and 0xFF, rgb[x * 3 + 1].toInt() and 0xFF, rgb[x * 3 + 2].toInt() and 0xFF)
+                out.setPixels(row, 0, w, 0, y, w, 1)
             }
         }
-        if (full !== out) full.recycle()
         return out
     }
 
