@@ -27,7 +27,7 @@ jobs:
         group: ["hq-en-ar hq-ar-en", "hq-en-fr hq-fr-en hq-en-de hq-de-en", "hq-en-es hq-es-en hq-en-it hq-it-en", "hq-en-tr hq-tr-en hq-en-ru hq-ru-en", "hq-en-zh hq-zh-en hq-en-fa hq-fa-en", "hq-en-ur hq-ur-en"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pyyaml numpy onnx onnxruntime
