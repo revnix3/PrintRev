@@ -88,7 +88,7 @@ jobs:
           { [ -f "$notes" ] && cat "$notes"; echo; echo "Full list: CHANGELOG.md"; } > release-notes.md
 
       - name: Publish the GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: PrintRev ${{ steps.apk.outputs.version }}
           body_path: release-notes.md
